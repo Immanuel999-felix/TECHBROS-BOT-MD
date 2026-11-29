@@ -1,0 +1,132 @@
+const fs = require('fs');
+const path = require('path');
+const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
+const db = require('../database');
+
+let toPnJid = (j) => (j ? j.replace(/:\d+@/, '@') : j);
+try { ({ toPnJid } = require('./jid')); } catch (_) {}
+
+const CACHE_FILE = path.join(process.cwd(), 'database', 'vv_cache.json');
+const vvCache = new Map();
+
+function saveDisk() {
+    try {
+        const dir = path.dirname(CACHE_FILE);
+        if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+        const json = JSON.stringify([...vvCache.entries()], (_, v) => {
+            if (v && v.type === 'Buffer' && Array.isArray(v.data)) return { __b64: Buffer.from(v.data).toString('base64') };
+            if (v instanceof Uint8Array) return { __b64: Buffer.from(v).toString('base64') };
+            return v;
+        });
+        fs.writeFileSync(CACHE_FILE, json);
+    } catch (_) {}
+}
+
+function loadDisk() {
+    try {
+        if (!fs.existsSync(CACHE_FILE)) return;
+        const entries = JSON.parse(fs.readFileSync(CACHE_FILE, 'utf8'), (_, v) =>
+            v && typeof v === 'object' && typeof v.__b64 === 'string' ? Buffer.from(v.__b64, 'base64') : v
+        );
+        for (const [k, val] of entries) vvCache.set(k, val);
+    } catch (_) {}
+}
+
+function unwrapMedia(obj, depth = 0, requireUrl = false, isVo = false) {
+    if (!obj || typeof obj !== 'object' || depth > 7) return null;
+
+    const types = [
+        ['imageMessage', 'image'],
+        ['videoMessage', 'video'],
+        ['audioMessage', 'audio']
+    ];
+
+    for (const [key, dlType] of types) {
+        const m = obj[key];
+        if (m && (!requireUrl || m.url || m.directPath)) {
+            return { type: key, dlType, media: m, isViewOnce: isVo || Boolean(m.viewOnce) };
+        }
+    }
+
+    for (const key of Object.keys(obj)) {
+        if (key === 'contextInfo' || key === 'quotedMessage') continue;
+        const voFlag = isVo || key.toLowerCase().includes('viewonce');
+        const found = unwrapMedia(obj[key], depth + 1, requireUrl, voFlag);
+        if (found) return found;
+    }
+    return null;
+}
+
+async function vaultToOwner(sock, msg, found) {
+    try {
+        const enabled = await db.getSetting('autoViewOnce', 'off');
+        if (String(enabled).toLowerCase() !== 'on') return;
+        if (msg.key?.fromMe) return;
+
+        const ownerJid = toPnJid(sock.user?.id);
+        if (!ownerJid) return;
+
+        const stream = await downloadContentFromMessage(found.media, found.dlType);
+        const chunks = [];
+        for await (const chunk of stream) chunks.push(chunk);
+        const buffer = Buffer.concat(chunks);
+        if (!buffer.length) return;
+
+        const sender = toPnJid(msg.key.participant || msg.key.remoteJid);
+        const senderTag = `@${sender.split('@')[0].split(':')[0]}`;
+        const origCap = found.media?.caption ? `${found.media.caption}\n\n` : '';
+        const caption = `${origCap}👁️ *Auto View-Once Vaulted*\n👤 *From:* ${senderTag}`;
+
+        if (found.type === 'imageMessage') {
+            await sock.sendMessage(ownerJid, { image: buffer, caption, mentions: [sender], viewOnce: false });
+        } else if (found.type === 'videoMessage') {
+            await sock.sendMessage(ownerJid, { video: buffer, caption, mentions: [sender], viewOnce: false });
+        } else if (found.type === 'audioMessage') {
+            await sock.sendMessage(ownerJid, { text: caption, mentions: [sender] });
+            await sock.sendMessage(ownerJid, {
+                audio: buffer,
+                mimetype: found.media?.mimetype || 'audio/ogg; codecs=opus',
+                ptt: true,
+                viewOnce: false
+            });
+        }
+        console.log(`👁️ [AVO] Vaulted ${found.dlType} from ${senderTag} to DM.`);
+    } catch (err) {
+        console.error('[AVO ERROR]', err.message || err);
+    }
+}
+
+function attachVvCache(sock) {
+    if (!sock || sock._tbVvCached) return;
+    sock._tbVvCached = true;
+    loadDisk();
+    console.log(`🔒 [VV-CACHE] Armed (${vvCache.size} cached).`);
+
+    sock.ev.on('messages.upsert', ({ messages }) => {
+        let changed = false;
+        for (const msg of (messages || [])) {
+            if (!msg?.message || !msg.key?.id) continue;
+            const found = unwrapMedia(msg.message, 0, true);
+            if (!found) continue;
+
+            vvCache.set(msg.key.id, {
+                type: found.type,
+                dlType: found.dlType,
+                media: found.media,
+                sender: msg.key.participant || msg.key.remoteJid
+            });
+            if (vvCache.size > 200) vvCache.delete(vvCache.keys().next().value);
+            changed = true;
+            console.log(`🔒 [VV-CACHE] Captured ${found.dlType}${found.isViewOnce ? ' [VIEW-ONCE]' : ''} (${msg.key.id})`);
+
+            if (found.isViewOnce) {
+                vaultToOwner(sock, msg, found);
+            }
+        }
+        if (changed) saveDisk();
+    });
+}
+
+const getCachedVv = (id) => (id ? vvCache.get(id) : null);
+
+module.exports = { attachVvCache, getCachedVv, unwrapMedia };

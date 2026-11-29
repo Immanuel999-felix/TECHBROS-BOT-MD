@@ -1,0 +1,32 @@
+{
+  "name": "techbros-md",
+  "version": "4.0.0",
+  "description": "Techbros MD - Baileys v7 Multi-Device WhatsApp Bot",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "nodemon src/index.js",
+    "pm2": "pm2 start ecosystem.config.js"
+  },
+  "dependencies": {
+    "@distube/ytdl-core": "^4.16.12",
+    "@ffmpeg-installer/ffmpeg": "^1.1.0",
+    "@vreden/youtube_scraper": "^1.2.9",
+    "@whiskeysockets/baileys": "^7.0.0-rc14",
+    "axios": "^1.7.7",
+    "better-sqlite3": "^11.5.0",
+    "btch-downloader": "^6.4.0",
+    "dotenv": "^16.4.5",
+    "fs-extra": "^11.2.0",
+    "mongoose": "^8.8.0",
+    "node-cache": "^5.1.2",
+    "node-cron": "^3.0.3",
+    "pino": "^9.5.0",
+    "qrcode-terminal": "^0.12.0",
+    "sharp": "^0.33.5",
+    "wa-sticker-formatter": "^4.4.4"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.7"
+  }
+}

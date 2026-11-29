@@ -1,0 +1,7 @@
+node_modules/
+session_auth/
+data/
+.env
+*.log
+*.sqlite
+*.db
