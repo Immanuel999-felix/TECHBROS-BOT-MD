@@ -6,7 +6,11 @@ const db = require('../database');
 let toPnJid = (j) => (j ? j.replace(/:\d+@/, '@') : j);
 try { ({ toPnJid } = require('./jid')); } catch (_) {}
 
+let getStoredMessage = null;
+try { ({ getStoredMessage } = require('../handlers/antidelete.handler')); } catch (_) {}
+
 const CACHE_FILE = path.join(process.cwd(), 'database', 'vv_cache.json');
+const MAX_CACHE = 300;
 const vvCache = new Map();
 
 function saveDisk() {
@@ -28,7 +32,12 @@ function loadDisk() {
         const entries = JSON.parse(fs.readFileSync(CACHE_FILE, 'utf8'), (_, v) =>
             v && typeof v === 'object' && typeof v.__b64 === 'string' ? Buffer.from(v.__b64, 'base64') : v
         );
-        for (const [k, val] of entries) vvCache.set(k, val);
+        for (const [k, val] of entries) {
+            // Keep previously saved view-once items (or legacy entries that have viewOnce flag)
+            if (val?.isViewOnce || val?.media?.viewOnce) {
+                vvCache.set(k, val);
+            }
+        }
     } catch (_) {}
 }
 
@@ -124,36 +133,63 @@ function attachVvCache(sock) {
     if (!sock || sock._tbVvCached) return;
     sock._tbVvCached = true;
     loadDisk();
-    console.log(`🔒 [VV-CACHE] Armed (${vvCache.size} cached).`);
+    console.log(`🔒 [VV-CACHE] Armed (${vvCache.size} view-once cached).`);
 
     sock.ev.on('messages.upsert', ({ messages }) => {
         let changed = false;
         for (const msg of (messages || [])) {
             if (!msg?.message || !msg.key?.id) continue;
+            if (msg.key.remoteJid === 'status@broadcast') continue;
 
             const found = unwrapMedia(msg.message, 0, true);
-            if (!found) continue;
+            if (!found || !found.isViewOnce) continue;
 
             vvCache.set(msg.key.id, {
                 type: found.type,
                 dlType: found.dlType,
                 media: found.media,
+                isViewOnce: true,
                 sender: msg.key.participant || msg.key.remoteJid,
                 senderPn: msg.key.participantAlt || msg.key.remoteJidAlt || '',
                 pushName: msg.pushName || ''
             });
-            if (vvCache.size > 200) vvCache.delete(vvCache.keys().next().value);
+            if (vvCache.size > MAX_CACHE) vvCache.delete(vvCache.keys().next().value);
             changed = true;
-            console.log(`🔒 [VV-CACHE] Captured ${found.dlType}${found.isViewOnce ? ' [VIEW-ONCE]' : ''} (${msg.key.id})`);
+            console.log(`🔒 [VV-CACHE] Captured ${found.dlType} [VIEW-ONCE] (${msg.key.id})`);
 
-            if (found.isViewOnce) {
-                vaultToOwner(sock, msg, found);
-            }
+            vaultToOwner(sock, msg, found);
         }
         if (changed) saveDisk();
     });
 }
 
-const getCachedVv = (id) => (id ? vvCache.get(id) : null);
+function getCachedVv(id) {
+    if (!id) return null;
+    const hit = vvCache.get(id);
+    if (hit) return hit;
+
+    // Fallback: check Anti-Delete store in case the message is still stored there
+    if (typeof getStoredMessage === 'function') {
+        try {
+            const stored = getStoredMessage(id);
+            if (stored && typeof stored.then !== 'function' && stored.message) {
+                const found = unwrapMedia(stored.message, 0, true);
+                if (found && found.media?.mediaKey) {
+                    return {
+                        type: found.type,
+                        dlType: found.dlType,
+                        media: found.media,
+                        isViewOnce: found.isViewOnce,
+                        sender: stored.key?.participant || stored.key?.remoteJid || '',
+                        senderPn: stored.key?.participantAlt || stored.key?.remoteJidAlt || '',
+                        pushName: stored.pushName || ''
+                    };
+                }
+            }
+        } catch (_) {}
+    }
+
+    return null;
+}
 
 module.exports = { attachVvCache, getCachedVv, unwrapMedia, resolveRealSender };

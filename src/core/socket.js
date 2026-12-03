@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const pino = require('pino');
+const NodeCache = require('node-cache');
 const {
     default: makeWASocket,
     useMultiFileAuthState,
@@ -15,11 +16,16 @@ const { saveMapping } = require('../utils/jid');
 const { sendStartupMessage } = require('../utils/startup');
 const { attachVvCache } = require('../utils/vvCache');
 const { handleMessage } = require('../handlers/message.handler');
+const { handleMessageUpdates, getStoredMessage } = require('../handlers/antidelete.handler');
 
 // =======================================================
-// SWITCH: true = Android QR (for .vv) | false = Ubuntu Pairing Code
+// PROFILE: true = Browsers.android('Chrome') (for .vv) | false = Ubuntu Chrome
+// Pairing code is automatically used whenever PHONE_NUMBER / PAIRING_NUMBER is set.
 // =======================================================
-const USE_QR_ANDROID = true;
+const USE_ANDROID_PROFILE = true;
+
+// Retry counter cache (prevents Baileys v7 from stalling on Signal key rotations)
+const msgRetryCounterCache = new NodeCache({ stdTTL: 600, checkperiod: 120 });
 
 // Silence noisy libsignal session rotation logs
 const _origInfo = console.info;
@@ -39,9 +45,12 @@ let qrcode = null;
 try { qrcode = require('qrcode-terminal'); } catch (_) {}
 
 let reconnectTimer = null;
+let watchdogTimer = null;
+let startupSent = false;
+let activeSock = null;
+let lastBadMacClean = 0;
 
 function getPairingNumber() {
-    if (USE_QR_ANDROID) return '';
     const raw =
         process.env.PAIRING_NUMBER ||
         process.env.PHONE_NUMBER ||
@@ -51,13 +60,20 @@ function getPairingNumber() {
 }
 
 function resolveSessionDir() {
-    if (process.env.SESSION_DIR) return path.resolve(process.cwd(), process.env.SESSION_DIR);
+    if (process.env.SESSION_DIR) {
+        return path.resolve(process.cwd(), process.env.SESSION_DIR.trim());
+    }
+
+    const sid = String(process.env.SESSION_ID || '').trim();
+    if (sid && /^[a-zA-Z0-9_-]{1,50}$/.test(sid)) {
+        return path.resolve(process.cwd(), sid);
+    }
 
     const root = process.cwd();
     const preferred = path.join(root, 'session_auth');
     if (fs.existsSync(path.join(preferred, 'creds.json'))) return preferred;
 
-    const ignore = new Set(['node_modules', '.git', 'assets', 'src']);
+    const ignore = new Set(['node_modules', '.git', 'assets', 'src', 'database']);
     const scan = (dir, depth = 0) => {
         if (fs.existsSync(path.join(dir, 'creds.json'))) return dir;
         if (depth >= 2) return null;
@@ -73,6 +89,29 @@ function resolveSessionDir() {
     };
 
     return scan(root) || preferred;
+}
+
+// Removes corrupt sender-key / session files on Bad MAC WITHOUT touching creds.json
+function cleanCorruptKeys(sessionDir) {
+    const now = Date.now();
+    if (now - lastBadMacClean < 30000) return;
+    lastBadMacClean = now;
+
+    try {
+        let removed = 0;
+        for (const file of fs.readdirSync(sessionDir)) {
+            if (file === 'creds.json') continue;
+            if (file.startsWith('sender-key-') || file.startsWith('session-')) {
+                fs.unlinkSync(path.join(sessionDir, file));
+                removed++;
+            }
+        }
+        if (removed > 0) {
+            console.log(`🧹 [SESSION] Cleared ${removed} stale key file(s) (creds.json preserved).`);
+        }
+    } catch (err) {
+        console.error('[SESSION CLEAN ERROR]:', err.message);
+    }
 }
 
 async function getLiveWaVersion() {
@@ -92,6 +131,15 @@ async function getLiveWaVersion() {
 }
 
 async function startSocket(commands = new Map()) {
+    clearInterval(watchdogTimer);
+    clearTimeout(reconnectTimer);
+
+    if (activeSock) {
+        try { activeSock.ev.removeAllListeners(); } catch (_) {}
+        try { activeSock.ws?.close(); } catch (_) {}
+        activeSock = null;
+    }
+
     const sessionDir = resolveSessionDir();
     console.log(`🔌 [SOCKET] Initializing Baileys v7 (session: ${path.relative(process.cwd(), sessionDir) || 'session_auth'})...`);
 
@@ -99,13 +147,14 @@ async function startSocket(commands = new Map()) {
     const version = await getLiveWaVersion();
     console.log(`🌐 [SOCKET] WA Web version: ${version.join('.')}`);
 
-    const logger = pino({ level: 'silent' });
-    const browser = USE_QR_ANDROID
-        ? (typeof Browsers.android === 'function' ? Browsers.android('13') : ['Android', 'Chrome', '13'])
+    const logger = pino({ level: 'error' });
+    const browser = USE_ANDROID_PROFILE
+        ? (typeof Browsers.android === 'function' ? Browsers.android('Chrome') : ['Chrome', 'Android', ''])
         : Browsers.ubuntu('Chrome');
 
-    console.log(`📱 [SOCKET] Profile: ${Array.isArray(browser) ? browser.join(' / ') : browser}`);
-    console.log(`🔑 [SOCKET] Auth Mode: ${USE_QR_ANDROID ? 'QR CODE (Android Companion)' : 'PAIRING CODE (Ubuntu Web)'}`);
+    const pairingNumber = getPairingNumber();
+    console.log(`📱 [SOCKET] Profile: ${Array.isArray(browser) ? browser.filter(Boolean).join(' / ') : browser}`);
+    console.log(`🔑 [SOCKET] Auth Mode: ${pairingNumber ? `PAIRING CODE (${pairingNumber})` : 'QR CODE'}`);
 
     const sock = makeWASocket({
         version,
@@ -115,20 +164,27 @@ async function startSocket(commands = new Map()) {
             keys: makeCacheableSignalKeyStore(state.keys, logger)
         },
         browser,
+        printQRInTerminal: false,
+        msgRetryCounterCache,
         syncFullHistory: false,
         shouldSyncHistoryMessage: () => false,
-        markOnlineOnConnect: false,
+        markOnlineOnConnect: true,
         generateHighQualityLinkPreview: false,
-        connectTimeoutMs: 30000,
-        defaultQueryTimeoutMs: 20000,
+        connectTimeoutMs: 60000,
+        defaultQueryTimeoutMs: 30000,
         keepAliveIntervalMs: 25000,
-        getMessage: async () => undefined
+        retryRequestDelayMs: 250,
+        maxMsgRetryCount: 5,
+        getMessage: async (key) => {
+            const stored = getStoredMessage(key?.id);
+            return stored?.message || undefined;
+        }
     });
 
+    activeSock = sock;
     sock.bootTime = Math.floor(Date.now() / 1000);
     attachVvCache(sock);
 
-    const pairingNumber = getPairingNumber();
     let pairingRequested = false;
 
     sock.ev.on('creds.update', saveCreds);
@@ -167,7 +223,7 @@ async function startSocket(commands = new Map()) {
                     console.error('[PAIRING ERROR]:', err.message);
                 }
             } else if (!pairingNumber) {
-                console.log('\n📱 [QR] Scan in WhatsApp → Linked Devices (rotate phone to landscape if wrapped):');
+                console.log('\n📱 [QR] Scan in WhatsApp → Linked Devices:');
                 if (qrcode) {
                     qrcode.generate(qr, { small: true });
                 } else {
@@ -185,38 +241,92 @@ async function startSocket(commands = new Map()) {
             sock.bootTime = Math.floor(Date.now() / 1000);
             console.log(`⚡ [${process.env.BOT_NAME || 'TECHBROS-MD'}] Connected & Ready!`);
 
-            sendStartupMessage(sock, commands?.size || 0).catch((err) => {
-                console.error('[STARTUP ERROR]:', err.message);
-            });
+            // Real IQ ping watchdog every 45s (auto-wakes silent sockets)
+            clearInterval(watchdogTimer);
+            let missedPings = 0;
+            watchdogTimer = setInterval(async () => {
+                if (activeSock !== sock) return clearInterval(watchdogTimer);
+                try {
+                    if (sock.ws?.isOpen === false) throw new Error('WebSocket closed');
+                    await Promise.race([
+                        sock.query({
+                            tag: 'iq',
+                            attrs: { to: '@s.whatsapp.net', type: 'get', xmlns: 'w:p' },
+                            content: [{ tag: 'ping', attrs: {} }]
+                        }),
+                        new Promise((_, reject) => setTimeout(() => reject(new Error('IQ ping timeout')), 10000))
+                    ]);
+                    missedPings = 0;
+                } catch (_) {
+                    missedPings++;
+                    if (missedPings >= 2) {
+                        console.log('⏰ [WATCHDOG] Socket went silent — auto-waking...');
+                        clearInterval(watchdogTimer);
+                        startSocket(commands);
+                    }
+                }
+            }, 45000);
+
+            if (!startupSent) {
+                startupSent = true;
+                sendStartupMessage(sock, commands?.size || 0).catch((err) => {
+                    console.error('[STARTUP ERROR]:', err.message);
+                });
+            }
         }
 
         if (connection === 'close') {
+            clearInterval(watchdogTimer);
+
             const statusCode = lastDisconnect?.error?.output?.statusCode;
-            const isLoggedOut = statusCode === DisconnectReason.loggedOut || statusCode === 401;
+            const errMsg = String(lastDisconnect?.error?.message || '');
 
             console.log(`⚠️ [SOCKET] Closed (code: ${statusCode || 'unknown'}).`);
 
-            if (isLoggedOut) {
+            if (errMsg.includes('Bad MAC') || errMsg.includes('No session')) {
+                cleanCorruptKeys(sessionDir);
+            }
+
+            if (statusCode === DisconnectReason.loggedOut || statusCode === 401) {
                 console.log('🛑 [SOCKET] Auth rejected (401). Session was NOT deleted — reconnect stopped.');
                 return;
             }
 
+            if (statusCode === DisconnectReason.connectionReplaced || statusCode === 440) {
+                console.log('🛑 [SOCKET] Connection replaced (440) by another instance. Stopping reconnect to protect session.');
+                return;
+            }
+
+            const delay = (statusCode === DisconnectReason.restartRequired || statusCode === 515) ? 500 : 3000;
             clearTimeout(reconnectTimer);
-            reconnectTimer = setTimeout(() => startSocket(commands), 3000);
+            reconnectTimer = setTimeout(() => startSocket(commands), delay);
         }
     });
 
     sock.ev.on('messages.upsert', async ({ messages, type }) => {
-        if (type !== 'notify' || !messages?.length) return;
+        if ((type !== 'notify' && type !== 'append') || !messages?.length) return;
 
         for (const rawMsg of messages) {
             if (!rawMsg?.message) continue;
             if (rawMsg.key?.remoteJid === 'status@broadcast') continue;
 
+            // Ignore old history sync messages on append
+            const ts = Number(rawMsg.messageTimestamp || 0);
+            if (type === 'append' && ts && ts < sock.bootTime - 5) continue;
+
             handleMessage(sock, rawMsg, commands).catch((err) => {
+                if (String(err.message || '').includes('Bad MAC')) {
+                    cleanCorruptKeys(sessionDir);
+                }
                 console.error('[MSG HANDLER ERROR]:', err.message);
             });
         }
+    });
+
+    sock.ev.on('messages.update', (updates) => {
+        handleMessageUpdates(sock, updates).catch((err) => {
+            console.error('[ANTIDELETE UPDATE ERROR]:', err.message);
+        });
     });
 
     return sock;
@@ -225,4 +335,3 @@ async function startSocket(commands = new Map()) {
 module.exports = startSocket;
 module.exports.startSocket = startSocket;
 module.exports.connectToWhatsApp = startSocket;
-

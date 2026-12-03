@@ -1,5 +1,15 @@
-let toPnJid = (j) => (j ? j.replace(/:\d+@/, '@') : j);
-try { ({ toPnJid } = require('../utils/jid')); } catch (_) {}
+const {
+    toPnJid,
+    learnFromMessage,
+    resolveToPn
+} = require('../utils/jid');
+
+const {
+    cacheIncomingMessage,
+    handleMessageRevoke,
+    handleMessageEdit
+} = require('./antidelete.handler');
+
 
 let buildAuthContext = null;
 let checkCommandPermissions = null;
@@ -54,11 +64,10 @@ function findContextInfo(msg, depth = 0) {
     return null;
 }
 
-function resolveOwnerFallback(sock, msg) {
+function resolveOwnerFallback(sock, msg, resolvedSender) {
     if (msg.key?.fromMe) return true;
 
-    const rawSender = msg.key?.participant || msg.key?.remoteJid || '';
-    const senderNum = String(toPnJid(rawSender)).split(':')[0].split('@')[0].replace(/\D/g, '');
+    const senderNum = String(resolvedSender || '').split(':')[0].split('@')[0].replace(/\D/g, '');
     if (!senderNum) return false;
 
     const botNum = String(toPnJid(sock.user?.id || '')).split(':')[0].split('@')[0].replace(/\D/g, '');
@@ -101,6 +110,17 @@ async function handleMessage(sock, rawMsg, commands = new Map()) {
     if (!rawMsg?.message || !rawMsg?.key) return;
     if (rawMsg.key.remoteJid === 'status@broadcast') return;
 
+    // Passively learn LID <-> real phone number from every incoming message
+    learnFromMessage(rawMsg);
+
+    // Handle Anti-Delete revokes and cache incoming messages
+    const wasRevoke = await handleMessageRevoke(sock, rawMsg);
+    if (wasRevoke) return;
+    
+    const wasEdit = await handleMessageEdit(sock, rawMsg);
+    if (wasEdit) return;
+    cacheIncomingMessage(rawMsg);
+
     const chat = rawMsg.key.remoteJid;
     const isGroup = chat.endsWith('@g.us');
     const unwrapped = unwrapMessage(rawMsg.message);
@@ -123,16 +143,23 @@ async function handleMessage(sock, rawMsg, commands = new Map()) {
     const command = lookupCommand(commands, cmdName);
     if (!command) return;
 
+    const rawSender = rawMsg.key.participantAlt || rawMsg.key.participant || rawMsg.key.remoteJidAlt || chat;
+    const resolvedSender = await resolveToPn(sock, rawSender);
+
     const auth = buildAuthContext
         ? await buildAuthContext(sock, rawMsg)
         : {
               fromMe: Boolean(rawMsg.key.fromMe),
-              isOwner: resolveOwnerFallback(sock, rawMsg),
-              senderJid: toPnJid(rawMsg.key.participant || chat)
+              isOwner: resolveOwnerFallback(sock, rawMsg, resolvedSender),
+              senderJid: resolvedSender
           };
 
     const ctxInfo = findContextInfo(unwrapped);
     const quotedMsg = ctxInfo?.quotedMessage || null;
+    const quotedSender = quotedMsg
+        ? await resolveToPn(sock, ctxInfo.participant || rawMsg.key.remoteJidAlt || chat)
+        : '';
+
     const quoted = quotedMsg
         ? {
               key: {
@@ -141,7 +168,7 @@ async function handleMessage(sock, rawMsg, commands = new Map()) {
                   participant: ctxInfo.participant
               },
               id: ctxInfo.stanzaId,
-              sender: toPnJid(ctxInfo.participant || chat),
+              sender: quotedSender,
               message: quotedMsg,
               text: extractBody(quotedMsg)
           }
@@ -151,7 +178,7 @@ async function handleMessage(sock, rawMsg, commands = new Map()) {
         ...auth,
         chat,
         isGroup,
-        sender: auth.senderJid || toPnJid(rawMsg.key.participant || chat),
+        sender: resolvedSender || auth.senderJid,
         pushName: rawMsg.pushName || 'User',
         body,
         text: body,

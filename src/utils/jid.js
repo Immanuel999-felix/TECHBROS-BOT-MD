@@ -34,14 +34,28 @@ const isGroup = (jid = '') => String(jid).endsWith('@g.us');
 const isLid = (jid = '') => String(jid).endsWith('@lid');
 const isPn = (jid = '') => String(jid).endsWith('@s.whatsapp.net');
 
-function toPnJid(num = '') {
-    const clean = cleanId(num);
-    return clean ? `${clean}@s.whatsapp.net` : '';
-}
-
 function toLidJid(id = '') {
     const clean = cleanId(id);
     return clean ? `${clean}@lid` : '';
+}
+
+/**
+ * Safely converts a phone number or known LID to @s.whatsapp.net.
+ * Never turns an unknown @lid into a fake @s.whatsapp.net number.
+ */
+function toPnJid(num = '') {
+    if (!num) return '';
+    if (isGroup(num)) return String(num);
+
+    const clean = cleanId(num);
+    if (!clean) return '';
+
+    if (isLid(num)) {
+        const cached = stmtGetPn.get(clean);
+        return cached?.pn ? `${cached.pn}@s.whatsapp.net` : `${clean}@lid`;
+    }
+
+    return `${clean}@s.whatsapp.net`;
 }
 
 // --- Dynamic Mapping Storage ---
@@ -55,7 +69,7 @@ function saveMapping(lid, pn) {
 }
 
 /**
- * Passive learner: call once in message.handler.js & group fetches.
+ * Passive learner: called on every incoming message & group fetch.
  * Automatically captures LID <-> Phone pairs from Baileys v7 metadata.
  */
 function learnFromMessage(msg) {
@@ -91,18 +105,18 @@ async function resolveToPn(sock, jid = '') {
 
     // 1. Check local SQLite cache
     const cached = stmtGetPn.get(cLid);
-    if (cached?.pn) return toPnJid(cached.pn);
+    if (cached?.pn) return `${cached.pn}@s.whatsapp.net`;
 
     // 2. Check Baileys v7 native lidMapping store
     try {
         const mapped = await sock?.signalRepository?.lidMapping?.getPNForLID?.(jid);
         if (mapped) {
             saveMapping(jid, mapped);
-            return toPnJid(mapped);
+            return `${cleanId(mapped)}@s.whatsapp.net`;
         }
     } catch (_) {}
 
-    return jid; // Fallback to original LID if unknown
+    return jid; // Keep original @lid if unknown
 }
 
 async function resolveToLid(sock, jid = '') {
@@ -113,17 +127,41 @@ async function resolveToLid(sock, jid = '') {
     const cPn = cleanId(jid);
 
     const cached = stmtGetLid.get(cPn);
-    if (cached?.lid) return toLidJid(cached.lid);
+    if (cached?.lid) return `${cached.lid}@lid`;
 
     try {
         const mapped = await sock?.signalRepository?.lidMapping?.getLIDForPN?.(jid);
         if (mapped) {
             saveMapping(mapped, jid);
-            return toLidJid(mapped);
+            return `${cleanId(mapped)}@lid`;
         }
     } catch (_) {}
 
     return jid;
+}
+
+/**
+ * Resolves any sender to a real @phone tag, or falls back to pushName
+ * so a fake +86 LID is never displayed.
+ */
+async function resolveSender(sock, jid = '', altJid = '', pushName = '') {
+    for (const candidate of [altJid, jid].filter(Boolean)) {
+        const resolved = await resolveToPn(sock, candidate);
+        if (isPn(resolved)) {
+            if (isLid(jid)) saveMapping(jid, resolved);
+            return {
+                jid: resolved,
+                label: `@${cleanId(resolved)}`,
+                mentions: [resolved]
+            };
+        }
+    }
+
+    return {
+        jid: jid || '',
+        label: pushName || 'User',
+        mentions: []
+    };
 }
 
 /**
@@ -202,6 +240,7 @@ module.exports = {
     learnFromGroupParticipants,
     resolveToPn,
     resolveToLid,
+    resolveSender,
     isSameUser,
     isOwner,
     getGroupRoles

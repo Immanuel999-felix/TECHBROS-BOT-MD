@@ -77,6 +77,19 @@ function resolveJid(val, botDm, currentChat) {
     return botDm;
 }
 
+async function formatChatLabel(sock, m, msgKey, botDm) {
+    if (m.isGroup) return m.chat;
+
+    const cleanChat = String(m.chat || '').split(':')[0].split('@')[0];
+    const cleanBotLid = String(sock.user?.lid || '').split(':')[0].split('@')[0];
+    if (cleanChat && cleanBotLid && cleanChat === cleanBotLid) {
+        return `@${String(botDm).split('@')[0]}`;
+    }
+
+    const info = await resolveRealSender(sock, m.chat, msgKey?.remoteJidAlt, m.pushName);
+    return info.label;
+}
+
 async function sendVvLog(sock, botDm, text) {
     console.error(`[VV LOG] ${text}`);
     const logRoute = String(await db.getSetting('vvLog', 'dm')).trim();
@@ -155,6 +168,8 @@ module.exports = {
             await sock.sendMessage(m.chat, { delete: msgKey }).catch(() => {});
         }
 
+        const chatLabel = await formatChatLabel(sock, m, msgKey, botDm);
+
         const ctx = findContextInfo(unwrapMessage(m.raw?.message || m.message));
         const stanzaId = ctx?.stanzaId || m.quoted?.id || m.quoted?.key?.id;
         const quotedMsg = ctx?.quotedMessage;
@@ -163,12 +178,23 @@ module.exports = {
         const extracted = extractFromQuoted(quotedMsg);
 
         const target =
-            (cached?.media && (cached.media.url || cached.media.directPath)) ? cached :
-            (extracted?.media && (extracted.media.url || extracted.media.directPath)) ? extracted :
-            extracted || cached;
+            (cached?.media?.mediaKey && (cached.media.url || cached.media.directPath)) ? cached :
+            (extracted?.media?.mediaKey && (extracted.media.url || extracted.media.directPath)) ? extracted :
+            (cached?.media?.mediaKey ? cached : null) ||
+            (extracted?.media?.mediaKey ? extracted : null) ||
+            cached ||
+            extracted;
 
-        if (!target) {
-            return sendVvLog(sock, botDm, `No View-Once found in quoted message (Chat: ${m.chat})`);
+        if (!target || !target.media) {
+            return sendVvLog(sock, botDm, `No View-Once found in quoted message (Chat: ${chatLabel})`);
+        }
+
+        if (!target.media.mediaKey) {
+            return sendVvLog(
+                sock,
+                botDm,
+                `Failed in ${chatLabel}\nReason: Missing mediaKey (old message sent before re-linking, or session not linked with Android Chrome).`
+            );
         }
 
         const defaultRoute = await db.getSetting('vvRoute', 'dm');
@@ -227,11 +253,11 @@ module.exports = {
             }
         } catch (err) {
             const msg = String(err.message || err);
-            const reason = (msg.includes('No valid media URL') || msg.includes('directPath'))
-                ? 'Media expired or not cached (make sure session is linked on Android 13).'
+            const reason = (msg.includes('No valid media URL') || msg.includes('directPath') || msg.includes('mediaKey'))
+                ? 'Media expired or missing mediaKey (re-link with Android Chrome profile).'
                 : msg.split('\n')[0];
 
-            await sendVvLog(sock, botDm, `Failed in ${m.chat}\nReason: ${reason}`);
+            await sendVvLog(sock, botDm, `Failed in ${chatLabel}\nReason: ${reason}`);
         }
     }
 };
