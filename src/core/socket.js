@@ -27,6 +27,9 @@ const USE_ANDROID_PROFILE = true;
 // Retry counter cache (prevents Baileys v7 from stalling on Signal key rotations)
 const msgRetryCounterCache = new NodeCache({ stdTTL: 600, checkperiod: 120 });
 
+// Group metadata cache (5 min TTL, avoids rate limits on busy group sends)
+const groupCache = new NodeCache({ stdTTL: 5 * 60, checkperiod: 60, useClones: false });
+
 // Silence noisy libsignal session rotation logs
 const _origInfo = console.info;
 console.info = (...args) => {
@@ -166,6 +169,17 @@ async function startSocket(commands = new Map()) {
         browser,
         printQRInTerminal: false,
         msgRetryCounterCache,
+        cachedGroupMetadata: async (jid) => {
+            const cached = groupCache.get(jid);
+            if (cached) return cached;
+            try {
+                const meta = await activeSock?.groupMetadata(jid);
+                if (meta) groupCache.set(jid, meta);
+                return meta;
+            } catch (_) {
+                return undefined;
+            }
+        },
         syncFullHistory: false,
         shouldSyncHistoryMessage: () => false,
         markOnlineOnConnect: true,
@@ -182,6 +196,7 @@ async function startSocket(commands = new Map()) {
     });
 
     activeSock = sock;
+    sock.groupCache = groupCache;
     sock.bootTime = Math.floor(Date.now() / 1000);
     attachVvCache(sock);
 
@@ -196,7 +211,33 @@ async function startSocket(commands = new Map()) {
         }
     });
 
-    sock.ev.on('group-participants.update', (update) => {
+    sock.ev.on('groups.upsert', (groups) => {
+        for (const meta of (groups || [])) {
+            if (meta?.id) groupCache.set(meta.id, meta);
+        }
+    });
+
+    sock.ev.on('groups.update', async (updates) => {
+        for (const event of (updates || [])) {
+            if (!event?.id) continue;
+            try {
+                const meta = await sock.groupMetadata(event.id);
+                if (meta) groupCache.set(event.id, meta);
+            } catch (_) {
+                groupCache.del(event.id);
+            }
+        }
+    });
+
+    sock.ev.on('group-participants.update', async (update) => {
+        if (update?.id) {
+            try {
+                const meta = await sock.groupMetadata(update.id);
+                if (meta) groupCache.set(update.id, meta);
+            } catch (_) {
+                groupCache.del(update.id);
+            }
+        }
         handleGroupParticipants(sock, update).catch((err) => {
             console.error('[GROUP EVENT ERROR]:', err.message);
         });
