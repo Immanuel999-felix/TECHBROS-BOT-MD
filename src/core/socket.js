@@ -19,7 +19,7 @@ const { handleMessage } = require('../handlers/message.handler');
 // =======================================================
 // SWITCH: true = Android QR (for .vv) | false = Ubuntu Pairing Code
 // =======================================================
-const USE_QR_ANDROID = false;
+const USE_QR_ANDROID = true;
 
 // Silence noisy libsignal session rotation logs
 const _origInfo = console.info;
@@ -225,3 +225,4 @@ async function startSocket(commands = new Map()) {
 module.exports = startSocket;
 module.exports.startSocket = startSocket;
 module.exports.connectToWhatsApp = startSocket;
+

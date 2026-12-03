@@ -5,8 +5,20 @@ const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/
 const MAX_BYTES = Number(process.env.MAX_DL_MB || 50) * 1024 * 1024;
 
 let btch = null; try { btch = require('btch-downloader'); } catch (_) {}
-let vreden = null; try { vreden = require('@vreden/youtube_scraper'); } catch (_) {}
 let yts = null; try { yts = require('yt-search'); } catch (_) {}
+
+let innertubeClient = null;
+async function getInnertube() {
+    if (innertubeClient) return innertubeClient;
+    const { Innertube } = await import('youtubei.js');
+    innertubeClient = await Innertube.create({ retrieve_player: true });
+    return innertubeClient;
+}
+
+function extractVideoId(url) {
+    const m = String(url).match(/(?:v=|youtu\.be\/|shorts\/|embed\/)([a-zA-Z0-9_-]{11})/);
+    return m ? m[1] : null;
+}
 
 const react = (sock, m, emoji) => {
     const key = m.key || m.raw?.key;
@@ -39,46 +51,10 @@ async function fetchThumb(url) {
     } catch (_) { return undefined; }
 }
 
-function pickUrl(obj, isAudio) {
-    if (!obj || typeof obj !== 'object') return null;
-    const keys = isAudio
-        ? ['download_url', 'dl_url', 'downloadUrl', 'audio_url', 'mp3', 'audio', 'dl', 'url', 'link']
-        : ['download_url', 'dl_url', 'downloadUrl', 'video_url', 'mp4', 'video', 'dl', 'url', 'link'];
-
-    const containers = [obj, obj.result, obj.data, obj.result?.download, obj.data?.download, obj.download];
-    for (const c of containers) {
-        if (!c || typeof c !== 'object') continue;
-        for (const k of keys) {
-            const v = c[k];
-            if (typeof v === 'string' && /^https?:\/\//i.test(v) && !/youtube\.com|youtu\.be/i.test(v)) {
-                return v;
-            }
-        }
-    }
-    return null;
-}
-
-function getCustomApis(isAudio) {
-    const raw = isAudio ? process.env.YT_AUDIO_APIS : process.env.YT_VIDEO_APIS;
-    if (!raw) return [];
-    try {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed.filter(Boolean);
-    } catch (_) {}
-    return raw.split(',').map((s) => s.trim()).filter(Boolean);
-}
-
 async function searchYouTube(query) {
     if (yts) {
         const v = (await yts(query))?.videos?.[0];
         if (v) return { title: v.title, url: v.url, duration: v.timestamp || '', author: v.author?.name || '', thumbnail: v.thumbnail || '' };
-    }
-    if (vreden?.search) {
-        try {
-            const res = await vreden.search(query);
-            const v = (res?.results || res?.data || res)?.[0];
-            if (v?.url) return { title: v.title, url: v.url, duration: v.timestamp || '', author: v.author?.name || '', thumbnail: v.thumbnail || v.image || '' };
-        } catch (_) {}
     }
     const { data: html } = await axios.get(`https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`, {
         timeout: 12000, headers: { 'User-Agent': UA, 'Accept-Language': 'en-US,en;q=0.9' }
@@ -99,72 +75,126 @@ async function searchYouTube(query) {
     throw new Error('No YouTube results found');
 }
 
-async function downloadYouTubeMedia(ytUrl, isAudio) {
-    const enc = encodeURIComponent(ytUrl);
-    const format = isAudio ? 'mp3' : 'mp4';
-    const errors = [];
-
-    const restEndpoints = [
-        ...getCustomApis(isAudio).map((tpl, i) => ({
-            name: `custom-${i + 1}`,
-            url: tpl.replace(/\{url\}/g, enc)
-        })),
-        { name: 'davidcyril', url: `https://apis.davidcyriltech.my.id/download/yt${format}?url=${enc}` },
-        { name: 'siputzx', url: `https://api.siputzx.my.id/api/d/yt${format}?url=${enc}` },
-        { name: 'giftedtech', url: `https://api.giftedtech.co.ke/api/download/yt${format}?apikey=gifted&url=${enc}` },
-        { name: 'agatz', url: `https://api.agatz.xyz/api/yt${format}?url=${enc}` },
-        { name: 'vreden-api', url: `https://api.vreden.my.id/api/yt${format}?url=${enc}` },
-        { name: 'elitepro', url: `https://eliteprotech-apis.zone.id/ytdown?url=${enc}&format=${format}` }
+async function downloadViaPiped(videoId, isAudio) {
+    const instances = [
+        'https://pipedapi.kavin.rocks',
+        'https://pipedapi.adminforge.de',
+        'https://api.piped.private.coffee'
     ];
+    const errs = [];
 
-    // 1. Try public REST API chain
-    for (const ep of restEndpoints) {
+    for (const base of instances) {
         try {
-            const { data } = await axios.get(ep.url, { timeout: 15000, headers: { 'User-Agent': UA } });
-            const dlUrl = pickUrl(data, isAudio);
-            if (!dlUrl) throw new Error('No download URL in response');
+            const { data } = await axios.get(`${base}/streams/${videoId}`, {
+                timeout: 12000,
+                headers: { 'User-Agent': UA }
+            });
+            const list = isAudio
+                ? (data?.audioStreams || []).sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0))
+                : (data?.videoStreams || []).filter((s) => !s.videoOnly);
 
+            const pick = list[0];
+            if (!pick?.url) throw new Error('No stream');
+
+            const { buffer } = await downloadBuffer(pick.url, true);
+            return { buffer, title: data.title, thumbnail: data.thumbnailUrl };
+        } catch (e) {
+            errs.push(`${new URL(base).hostname}: ${e.message}`);
+        }
+    }
+    throw new Error(errs.join('; '));
+}
+
+async function downloadViaPublicApis(ytUrl, isAudio) {
+    const endpoints = isAudio
+        ? [
+            `https://api.davidcyriltech.my.id/download/ytmp3?url=${encodeURIComponent(ytUrl)}`,
+            `https://api.siputzx.my.id/api/d/ytmp3?url=${encodeURIComponent(ytUrl)}`
+        ]
+        : [
+            `https://api.davidcyriltech.my.id/download/ytmp4?url=${encodeURIComponent(ytUrl)}`,
+            `https://api.siputzx.my.id/api/d/ytmp4?url=${encodeURIComponent(ytUrl)}`
+        ];
+
+    const errs = [];
+    for (const ep of endpoints) {
+        try {
+            const { data } = await axios.get(ep, { timeout: 20000, headers: { 'User-Agent': UA } });
+            const dlUrl =
+                data?.result?.download_url ||
+                data?.result?.url ||
+                data?.data?.dl ||
+                data?.data?.url ||
+                data?.download_url ||
+                data?.url;
+
+            if (!dlUrl || !/^https?:\/\//i.test(dlUrl)) throw new Error('No download URL');
             const { buffer } = await downloadBuffer(dlUrl, true);
-            const meta = data?.result || data?.data || data || {};
             return {
                 buffer,
-                title: meta.title || meta.metadata?.title,
-                thumbnail: meta.thumbnail || meta.thumb || meta.image || meta.metadata?.thumbnail
+                title: data?.result?.title || data?.data?.title,
+                thumbnail: data?.result?.thumbnail || data?.data?.thumbnail
             };
         } catch (e) {
-            errors.push(`${ep.name}: ${e.message}`);
+            errs.push(`${new URL(ep).hostname}: ${e.message}`);
         }
     }
+    throw new Error(errs.join('; '));
+}
 
-    // 2. Fallback: btch-downloader
-    if (btch?.youtube) {
-        try {
-            const d = await btch.youtube(ytUrl);
-            const dlUrl = pickUrl(d, isAudio);
-            if (!dlUrl) throw new Error('No URL');
-            const { buffer } = await downloadBuffer(dlUrl, true);
-            const r = d?.result || d;
-            return { buffer, title: r?.title, thumbnail: r?.thumb || r?.thumbnail };
-        } catch (e) {
-            errors.push(`btch: ${e.message}`);
-        }
+async function downloadYouTubeMedia(ytUrl, isAudio) {
+    const videoId = extractVideoId(ytUrl);
+    if (!videoId) throw new Error('Invalid YouTube URL');
+
+    const errors = [];
+
+    // 1. Primary: Piped instances (cookie-free proxy)
+    try {
+        return await downloadViaPiped(videoId, isAudio);
+    } catch (e) {
+        errors.push(`piped: ${e.message}`);
     }
 
-    // 3. Fallback: @vreden/youtube_scraper (guarded against null decode crash)
-    if (vreden) {
-        try {
-            const d = isAudio ? await vreden.ytmp3(ytUrl, 128) : await vreden.ytmp4(ytUrl, 360);
-            const dlUrl = pickUrl(d, isAudio);
-            if (!dlUrl) throw new Error('No URL');
-            const { buffer } = await downloadBuffer(dlUrl, true);
-            return { buffer, title: d?.metadata?.title || d?.title, thumbnail: d?.metadata?.thumbnail };
-        } catch (e) {
-            errors.push(`vreden: ${e.message}`);
-        }
+    // 2. Secondary: Public YT downloader APIs
+    try {
+        return await downloadViaPublicApis(ytUrl, isAudio);
+    } catch (e) {
+        errors.push(`apis: ${e.message}`);
     }
 
-    console.error('[YT FAILOVER LOG]:', errors.join(' | '));
-    throw new Error('All YouTube providers are busy or rate-limited right now. Try again in a moment.');
+    // 3. Final fallback: Innertube
+    try {
+        const yt = await getInnertube();
+        for (const client of ['ANDROID', 'IOS', 'TV']) {
+            try {
+                const info = await yt.getBasicInfo(videoId, { client });
+                const status = info.playability_status?.status;
+                if (status && status !== 'OK') {
+                    throw new Error(`${status}: ${info.playability_status?.reason || 'blocked'}`);
+                }
+                const format = info.chooseFormat({
+                    type: isAudio ? 'audio' : 'video+audio',
+                    quality: 'best'
+                });
+                const dlUrl = format?.decipher(yt.session.player);
+                if (!dlUrl) throw new Error('No stream URL');
+
+                const { buffer } = await downloadBuffer(dlUrl, true);
+                return {
+                    buffer,
+                    title: info.basic_info?.title || 'YouTube Media',
+                    thumbnail: info.basic_info?.thumbnail?.[0]?.url
+                };
+            } catch (e) {
+                errors.push(`${client}: ${e.message}`);
+            }
+        }
+    } catch (e) {
+        errors.push(`innertube: ${e.message}`);
+    }
+
+    console.error('[YT DL FAILOVER]:', errors.join(' | '));
+    throw new Error('YouTube download failed on all providers.');
 }
 
 async function deliverYouTube(sock, m, mode, meta) {
@@ -221,6 +251,7 @@ async function deliverYouTube(sock, m, mode, meta) {
         react(sock, m, '✅');
     } catch (err) {
         react(sock, m, '❌');
+        console.error('[YT DL ERROR]:', err.message);
         await m.reply(`❌ Download failed: ${err.message.split('\n')[0]}`);
     }
 }

@@ -57,6 +57,28 @@ function unwrapMedia(obj, depth = 0, requireUrl = false, isVo = false) {
     return null;
 }
 
+async function resolveRealSender(sock, rawJid, altJid, pushName) {
+    const candidates = [altJid, rawJid].filter(Boolean);
+    for (const c of candidates) {
+        const mapped = toPnJid(c);
+        if (mapped && mapped.endsWith('@s.whatsapp.net')) {
+            return { jid: mapped, label: `@${mapped.split('@')[0].split(':')[0]}`, mentions: [mapped] };
+        }
+    }
+
+    if (rawJid && rawJid.endsWith('@lid') && sock?.signalRepository?.lidMapping?.getPNForLID) {
+        try {
+            const pn = await sock.signalRepository.lidMapping.getPNForLID(rawJid);
+            if (pn) {
+                const cleanPn = pn.includes('@') ? pn.replace(/:\d+@/, '@') : `${pn.replace(/\D/g, '')}@s.whatsapp.net`;
+                return { jid: cleanPn, label: `@${cleanPn.split('@')[0]}`, mentions: [cleanPn] };
+            }
+        } catch (_) {}
+    }
+
+    return { jid: rawJid || '', label: pushName || 'Unknown', mentions: [] };
+}
+
 async function vaultToOwner(sock, msg, found) {
     try {
         const enabled = await db.getSetting('autoViewOnce', 'off');
@@ -72,17 +94,19 @@ async function vaultToOwner(sock, msg, found) {
         const buffer = Buffer.concat(chunks);
         if (!buffer.length) return;
 
-        const sender = toPnJid(msg.key.participant || msg.key.remoteJid);
-        const senderTag = `@${sender.split('@')[0].split(':')[0]}`;
+        const rawSender = msg.key.participant || msg.key.remoteJid;
+        const altSender = msg.key.participantAlt || msg.key.remoteJidAlt || '';
+        const senderInfo = await resolveRealSender(sock, rawSender, altSender, msg.pushName);
+
         const origCap = found.media?.caption ? `${found.media.caption}\n\n` : '';
-        const caption = `${origCap}👁️ *Auto View-Once Vaulted*\n👤 *From:* ${senderTag}`;
+        const caption = `${origCap}👁️ *Auto View-Once Vaulted*\n👤 *From:* ${senderInfo.label}`;
 
         if (found.type === 'imageMessage') {
-            await sock.sendMessage(ownerJid, { image: buffer, caption, mentions: [sender], viewOnce: false });
+            await sock.sendMessage(ownerJid, { image: buffer, caption, mentions: senderInfo.mentions, viewOnce: false });
         } else if (found.type === 'videoMessage') {
-            await sock.sendMessage(ownerJid, { video: buffer, caption, mentions: [sender], viewOnce: false });
+            await sock.sendMessage(ownerJid, { video: buffer, caption, mentions: senderInfo.mentions, viewOnce: false });
         } else if (found.type === 'audioMessage') {
-            await sock.sendMessage(ownerJid, { text: caption, mentions: [sender] });
+            await sock.sendMessage(ownerJid, { text: caption, mentions: senderInfo.mentions });
             await sock.sendMessage(ownerJid, {
                 audio: buffer,
                 mimetype: found.media?.mimetype || 'audio/ogg; codecs=opus',
@@ -90,7 +114,7 @@ async function vaultToOwner(sock, msg, found) {
                 viewOnce: false
             });
         }
-        console.log(`👁️ [AVO] Vaulted ${found.dlType} from ${senderTag} to DM.`);
+        console.log(`👁️ [AVO] Vaulted ${found.dlType} from ${senderInfo.label} to DM.`);
     } catch (err) {
         console.error('[AVO ERROR]', err.message || err);
     }
@@ -106,6 +130,7 @@ function attachVvCache(sock) {
         let changed = false;
         for (const msg of (messages || [])) {
             if (!msg?.message || !msg.key?.id) continue;
+
             const found = unwrapMedia(msg.message, 0, true);
             if (!found) continue;
 
@@ -113,7 +138,9 @@ function attachVvCache(sock) {
                 type: found.type,
                 dlType: found.dlType,
                 media: found.media,
-                sender: msg.key.participant || msg.key.remoteJid
+                sender: msg.key.participant || msg.key.remoteJid,
+                senderPn: msg.key.participantAlt || msg.key.remoteJidAlt || '',
+                pushName: msg.pushName || ''
             });
             if (vvCache.size > 200) vvCache.delete(vvCache.keys().next().value);
             changed = true;
@@ -129,4 +156,4 @@ function attachVvCache(sock) {
 
 const getCachedVv = (id) => (id ? vvCache.get(id) : null);
 
-module.exports = { attachVvCache, getCachedVv, unwrapMedia };
+module.exports = { attachVvCache, getCachedVv, unwrapMedia, resolveRealSender };
