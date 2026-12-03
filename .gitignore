@@ -1,7 +1,102 @@
+==========================================
+
+TECHBROS-BOT-MD
+
+Realest_ice❄️
+
+==========================================
+
+Dependencies
+
 node_modules/
-session_auth/
-data/
+**/node_modules/
+
+Package manager logs
+
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+Environment variables and secrets
+
 .env
+.env.*
+!.env.example
+
+WhatsApp authentication and sessions
+
+session/
+sessions/
+session_auth/
+auth_info/
+auth_info_baileys/
+creds.json/
+*.session
+
+Runtime data
+
+data/
+tmp/
+temp/
+cache/
+.cache/
+
+Database files
+
+database/.db
+database/.db-*
+database/.sqlite
+database/.sqlite3
+database/.sqlite-
+database/vv_cache.json
+database/*.backup
+
+Logs
+
+logs/
 *.log
-*.sqlite
-*.db
+
+Process manager files
+
+pids/
+*.pid
+*.pid.lock
+
+Coverage and test output
+
+coverage/
+.nyc_output/
+
+Build output
+
+dist/
+build/
+out/
+
+Editor and IDE files
+
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+Operating system files
+
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+Temporary and backup files
+
+*.tmp
+*.temp
+*.bak
+*.old
+*.orig
+
+Local configuration
+
+config.local.js
+config.local.json
