@@ -3,12 +3,34 @@ const axios = require('axios');
 const sharp = require('sharp');
 const {
     prepareWAMessageMedia,
-    downloadMediaMessage,
+    downloadContentFromMessage,
     proto
 } = require('@whiskeysockets/baileys');
 const { getFfmpegPath, runFfmpeg, tempFile, safeUnlink, addStickerExif } = require('../../utils/ffmpeg');
 
 const MAX_STICKER_BYTES = 495 * 1024;
+
+function findMediaPayload(obj, depth = 0) {
+    if (!obj || typeof obj !== 'object' || depth > 10) return null;
+    if (obj.videoMessage) return { mediaType: 'videoMessage', dlType: 'video', message: obj.videoMessage };
+    if (obj.imageMessage) return { mediaType: 'imageMessage', dlType: 'image', message: obj.imageMessage };
+    if (obj.stickerMessage) return { mediaType: 'stickerMessage', dlType: 'sticker', message: obj.stickerMessage };
+    if (obj.audioMessage) return { mediaType: 'audioMessage', dlType: 'audio', message: obj.audioMessage };
+
+    for (const key of Object.keys(obj)) {
+        if (key === 'sock' || key === 'client' || key === 'wa' || key === 'ev') continue;
+        const found = findMediaPayload(obj[key], depth + 1);
+        if (found) return found;
+    }
+    return null;
+}
+
+async function downloadPayloadBuffer(payload) {
+    const stream = await downloadContentFromMessage(payload.message, payload.dlType);
+    const chunks = [];
+    for await (const chunk of stream) chunks.push(chunk);
+    return Buffer.concat(chunks);
+}
 
 function encodeVarint(value) {
     const bytes = [];
@@ -67,30 +89,6 @@ function buildSoundStickerPayload(stickerMessage, audioMessage, emoji = '🎵') 
     const innerMessage = encodeFieldBytes(26, extendedSticker);
     const wrappedField1 = encodeFieldBytes(1, innerMessage);
     return encodeFieldBytes(134, wrappedField1);
-}
-
-async function downloadTargetMedia(m, useQuoted) {
-    const target = useQuoted ? m.quoted : m;
-
-    if (typeof target?.download === 'function') {
-        const buf = await target.download();
-        if (Buffer.isBuffer(buf)) return buf;
-    }
-
-    const rawMsg = useQuoted
-        ? (m.quoted?.message ||
-           m.quoted?.fakeObj?.message ||
-           m.message?.extendedTextMessage?.contextInfo?.quotedMessage ||
-           (m.quoted?.msg && m.quoted?.type ? { [m.quoted.type]: m.quoted.msg } : null))
-        : (m.message || (m.msg && m.type ? { [m.type]: m.msg } : null));
-
-    if (!rawMsg) throw new Error('Could not extract media payload.');
-
-    return downloadMediaMessage(
-        { key: target?.key || m.key, message: rawMsg },
-        'buffer',
-        {}
-    );
 }
 
 async function imageToWebp(inputBuffer) {
@@ -204,19 +202,22 @@ module.exports = {
     async execute(sock, m, args) {
         installEncodeHook();
 
-        const isDirectMedia = ['videoMessage', 'imageMessage'].includes(m.type);
-        const useQuoted = !isDirectMedia && Boolean(m.quoted);
-        const mediaType = useQuoted ? m.quoted.type : m.type;
+        // Recursively locate media on direct message OR quoted message (handles ephemeral/viewOnce/LID wrappers)
+        const media = findMediaPayload(m.quoted) || findMediaPayload(m.message) || findMediaPayload(m);
 
-        if (!isDirectMedia && !m.quoted) {
-            return m.reply(
-                '🎵 *Techbros MD — Sound Sticker*\n\n' +
-                '• *1-Step Video:* Send or reply to a video with `.sstick`\n' +
-                '• *1-Step Talking Sticker:* Reply to a sticker/photo with `.sstick your text`\n' +
-                '• *2-Step Custom Audio:* Reply to a sticker/photo AND a voice note/MP3 with `.sstick` (in any order)'
-            );
+        if (!media) {
+            if (!m.quoted) {
+                return m.reply(
+                    '🎵 *Techbros MD — Sound Sticker*\n\n' +
+                    '• *1-Step Video:* Send or reply to a video with `.sstick`\n' +
+                    '• *1-Step Talking Sticker:* Reply to a sticker/photo with `.sstick your text`\n' +
+                    '• *2-Step Custom Audio:* Reply to a sticker/photo AND a voice note/MP3 with `.sstick` (in any order)'
+                );
+            }
+            return m.reply('❌ Use `.sstick` on a *video*, *photo*, *sticker*, or *voice note/MP3*.');
         }
 
+        const { mediaType } = media;
         const inputText = args.join(' ').trim();
         const hasSpeechText = /[a-zA-Z0-9]/.test(inputText);
         const emoji = (!hasSpeechText && inputText) ? inputText : '🎵';
@@ -227,7 +228,7 @@ module.exports = {
                     return m.reply('❌ FFmpeg binary is missing on this host. Use *sticker/photo + voice note* instead.');
                 }
                 await m.reply('⏳ Making Sound Sticker...');
-                const videoBuffer = await downloadTargetMedia(m, useQuoted);
+                const videoBuffer = await downloadPayloadBuffer(media);
                 const stickerBuffer = await videoToAnimatedWebp(videoBuffer);
 
                 let audioBuffer;
@@ -247,7 +248,7 @@ module.exports = {
             }
 
             if (mediaType === 'stickerMessage' || mediaType === 'imageMessage') {
-                const rawBuf = await downloadTargetMedia(m, useQuoted);
+                const rawBuf = await downloadPayloadBuffer(media);
                 const stickerBuffer = mediaType === 'imageMessage' ? await imageToWebp(rawBuf) : rawBuf;
 
                 if (hasSpeechText) {
@@ -273,7 +274,7 @@ module.exports = {
             }
 
             if (mediaType === 'audioMessage') {
-                const rawAudio = await downloadTargetMedia(m, useQuoted);
+                const rawAudio = await downloadPayloadBuffer(media);
                 const oggAudio = await toOggOpus(rawAudio, 'audio');
 
                 const stash = getValidStash(m.sender);
@@ -287,8 +288,6 @@ module.exports = {
                 userStash.set(m.sender, { type: 'audio', buffer: oggAudio, expires: Date.now() + 180000 });
                 return m.reply('✅ Audio saved! Now reply to any *sticker or photo* with `.sstick`.');
             }
-
-            return m.reply('❌ Use `.sstick` on a *video*, *photo*, *sticker*, or *voice note/MP3*.');
         } catch (err) {
             console.error('[SSTICK ERROR]', err);
             return m.reply(`❌ Failed: ${err.message.split('\n')[0]}`);

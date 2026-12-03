@@ -18,6 +18,13 @@ const { attachVvCache } = require('../utils/vvCache');
 const { handleMessage } = require('../handlers/message.handler');
 const { handleMessageUpdates, getStoredMessage } = require('../handlers/antidelete.handler');
 
+// Prevent unhandled errors from silently crashing or freezing Node
+if (!global.__techbrosErrorGuards) {
+    global.__techbrosErrorGuards = true;
+    process.on('uncaughtException', (err) => console.error('⚠️ [UNCAUGHT]:', err?.message || err));
+    process.on('unhandledRejection', (err) => console.error('⚠️ [UNHANDLED]:', err?.message || err));
+}
+
 // =======================================================
 // PROFILE: true = Browsers.android('Chrome') once registered (for .vv/.avo)
 // Pairs as Ubuntu Chrome first so WhatsApp accepts the pairing code.
@@ -201,10 +208,11 @@ async function startSocket(commands = new Map()) {
         markOnlineOnConnect: true,
         generateHighQualityLinkPreview: false,
         connectTimeoutMs: 60000,
-        defaultQueryTimeoutMs: 30000,
+        defaultQueryTimeoutMs: 60000,
         keepAliveIntervalMs: 25000,
         retryRequestDelayMs: 250,
         maxMsgRetryCount: 5,
+        transactionOpts: { maxCommitRetries: 3, delayBetweenTriesMs: 500 },
         getMessage: async (key) => {
             const stored = getStoredMessage(key?.id);
             return stored?.message || undefined;
@@ -214,7 +222,37 @@ async function startSocket(commands = new Map()) {
     activeSock = sock;
     sock.groupCache = groupCache;
     sock.bootTime = Math.floor(Date.now() / 1000);
+    sock.lastEventAt = Date.now();
     attachVvCache(sock);
+
+        // FIX (Baileys #2858): Ack top-level <status> stanzas so WhatsApp releases held-back messages
+    sock.ws?.on('CB:status', async (node) => {
+        try {
+            const { from, id, participant, recipient, type } = node?.attrs || {};
+            if (!from || !id) return;
+
+            await sock.sendNode({
+                tag: 'ack',
+                attrs: {
+                    id,
+                    to: from,
+                    class: 'status',
+                    ...(participant ? { participant } : {}),
+                    ...(recipient ? { recipient } : {}),
+                    ...(type ? { type } : {})
+                }
+            });
+            console.log(`✅ [STATUS ACK] Acked status stanza ${id}`);
+        } catch (_) {}
+    });
+
+    // Trace non-status raw packets arriving from WhatsApp
+    sock.ws?.on('CB:message', (node) => {
+        const { from, id } = node?.attrs || {};
+        if (from && from !== 'status@broadcast') {
+            console.log(`📡 [RAW] packet from=${from} id=${id}`);
+        }
+    });
 
     let pairingRequested = false;
 
@@ -300,13 +338,25 @@ async function startSocket(commands = new Map()) {
 
         if (connection === 'open') {
             sock.bootTime = Math.floor(Date.now() / 1000);
+            sock.lastEventAt = Date.now();
             console.log(`⚡ [${process.env.BOT_NAME || 'TECHBROS-MD'}] Connected & Ready!`);
 
-            // Real IQ ping watchdog every 45s (auto-wakes silent sockets)
+            // Force active presence so WhatsApp pushes incoming messages immediately
+            sock.sendPresenceUpdate('available').catch(() => {});
+
+            // Real IQ ping + 30m deaf-session watchdog every 45s
             clearInterval(watchdogTimer);
             let missedPings = 0;
             watchdogTimer = setInterval(async () => {
                 if (activeSock !== sock) return clearInterval(watchdogTimer);
+
+                // Auto-refresh if socket goes "deaf" (no messages received for 30 mins)
+                if (Date.now() - (sock.lastEventAt || 0) > 30 * 60 * 1000) {
+                    console.log('🔄 [WATCHDOG] 30m idle/deaf check — refreshing socket...');
+                    clearInterval(watchdogTimer);
+                    return startSocket(commands);
+                }
+
                 try {
                     if (sock.ws?.isOpen === false) throw new Error('WebSocket closed');
                     await Promise.race([
@@ -366,6 +416,7 @@ async function startSocket(commands = new Map()) {
 
     sock.ev.on('messages.upsert', async ({ messages, type }) => {
         if ((type !== 'notify' && type !== 'append') || !messages?.length) return;
+        sock.lastEventAt = Date.now();
 
         for (const rawMsg of messages) {
             if (!rawMsg?.message) continue;
@@ -374,6 +425,9 @@ async function startSocket(commands = new Map()) {
             // Ignore old history sync messages on append
             const ts = Number(rawMsg.messageTimestamp || 0);
             if (type === 'append' && ts && ts < sock.bootTime - 5) continue;
+
+            // Trace decrypted messages reaching the handler
+            console.log(`📩 [IN] type=${type} from=${rawMsg.key?.remoteJid} fromMe=${rawMsg.key?.fromMe} keys=${Object.keys(rawMsg.message).join(',')}`);
 
             handleMessage(sock, rawMsg, commands).catch((err) => {
                 if (String(err.message || '').includes('Bad MAC')) {
