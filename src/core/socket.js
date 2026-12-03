@@ -19,8 +19,8 @@ const { handleMessage } = require('../handlers/message.handler');
 const { handleMessageUpdates, getStoredMessage } = require('../handlers/antidelete.handler');
 
 // =======================================================
-// PROFILE: true = Browsers.android('Chrome') (for .vv) | false = Ubuntu Chrome
-// Pairing code is automatically used whenever PHONE_NUMBER / PAIRING_NUMBER is set.
+// PROFILE: true = Browsers.android('Chrome') once registered (for .vv/.avo)
+// Pairs as Ubuntu Chrome first so WhatsApp accepts the pairing code.
 // =======================================================
 const USE_ANDROID_PROFILE = true;
 
@@ -54,12 +54,25 @@ let activeSock = null;
 let lastBadMacClean = 0;
 
 function getPairingNumber() {
+    let cfgNum = '';
+    try {
+        const cfg = require('../../config');
+        cfgNum = cfg.PAIRING_NUMBER || cfg.PHONE_NUMBER || cfg.botNumber || '';
+    } catch (_) {}
+
     const raw =
         process.env.PAIRING_NUMBER ||
         process.env.PHONE_NUMBER ||
         process.env.BOT_NUMBER ||
+        process.env.NUMBER ||
+        cfgNum ||
         '';
-    return raw.replace(/[^0-9]/g, '');
+
+    const digits = String(raw).replace(/[^0-9]/g, '');
+    if (digits.length === 11 && digits.startsWith('0')) {
+        return '234' + digits.slice(1);
+    }
+    return digits;
 }
 
 function resolveSessionDir() {
@@ -130,7 +143,7 @@ async function getLiveWaVersion() {
             if (Array.isArray(latest?.version)) return latest.version;
         } catch (_) {}
     }
-    return [2, 3000, 1042466098];
+    return [2, 3000, 1057137051];
 }
 
 async function startSocket(commands = new Map()) {
@@ -151,13 +164,16 @@ async function startSocket(commands = new Map()) {
     console.log(`🌐 [SOCKET] WA Web version: ${version.join('.')}`);
 
     const logger = pino({ level: 'error' });
-    const browser = USE_ANDROID_PROFILE
+
+    // Pair with Ubuntu Chrome first; switch to Android Chrome once registered
+    const isRegistered = Boolean(state.creds?.registered);
+    const browser = (USE_ANDROID_PROFILE && isRegistered)
         ? (typeof Browsers.android === 'function' ? Browsers.android('Chrome') : ['Chrome', 'Android', ''])
         : Browsers.ubuntu('Chrome');
 
     const pairingNumber = getPairingNumber();
     console.log(`📱 [SOCKET] Profile: ${Array.isArray(browser) ? browser.filter(Boolean).join(' / ') : browser}`);
-    console.log(`🔑 [SOCKET] Auth Mode: ${pairingNumber ? `PAIRING CODE (${pairingNumber})` : 'QR CODE'}`);
+    console.log(`🔑 [SOCKET] Auth Mode: ${isRegistered ? 'REGISTERED SESSION' : (pairingNumber ? `PAIRING CODE (${pairingNumber})` : 'QR CODE')}`);
 
     const sock = makeWASocket({
         version,
@@ -254,15 +270,19 @@ async function startSocket(commands = new Map()) {
             if (pairingNumber && !pairingRequested) {
                 pairingRequested = true;
                 console.log(`🔐 [PAIRING] Socket ready. Requesting code for ${pairingNumber}...`);
-                try {
-                    const code = await sock.requestPairingCode(pairingNumber);
-                    const formatted = code?.match(/.{1,4}/g)?.join('-') || code;
-                    console.log(`\n========================================`);
-                    console.log(`🔐 PAIRING CODE: ${formatted}`);
-                    console.log(`========================================\n`);
-                } catch (err) {
-                    console.error('[PAIRING ERROR]:', err.message);
-                }
+                setTimeout(async () => {
+                    try {
+                        if (sock.authState.creds.registered) return;
+                        const code = await sock.requestPairingCode(pairingNumber);
+                        const formatted = code?.match(/.{1,4}/g)?.join('-') || code;
+                        console.log(`\n========================================`);
+                        console.log(`🔐 PAIRING CODE: ${formatted}`);
+                        console.log(`========================================\n`);
+                    } catch (err) {
+                        pairingRequested = false;
+                        console.error('[PAIRING ERROR]:', err.message);
+                    }
+                }, 2500);
             } else if (!pairingNumber) {
                 console.log('\n📱 [QR] Scan in WhatsApp → Linked Devices:');
                 if (qrcode) {
