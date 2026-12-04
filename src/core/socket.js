@@ -173,7 +173,8 @@ async function startSocket(commands = new Map()) {
     const logger = pino({ level: 'error' });
 
     // Pair with Ubuntu Chrome first; switch to Android Chrome once registered
-    const isRegistered = Boolean(state.creds?.registered);
+    const isRegistered = Boolean(state.creds?.registered || state.creds?.me?.id);
+
     const browser = (USE_ANDROID_PROFILE && isRegistered)
         ? (typeof Browsers.android === 'function' ? Browsers.android('Chrome') : ['Chrome', 'Android', ''])
         : Browsers.ubuntu('Chrome');
@@ -218,12 +219,15 @@ async function startSocket(commands = new Map()) {
             return stored?.message || undefined;
         }
     });
+    
+    require('../utils/presenceTracker').attachPresenceTracker(sock);
 
     activeSock = sock;
     sock.groupCache = groupCache;
     sock.bootTime = Math.floor(Date.now() / 1000);
     sock.lastEventAt = Date.now();
     attachVvCache(sock);
+
 
         // FIX (Baileys #2858): Ack top-level <status> stanzas so WhatsApp releases held-back messages
     sock.ws?.on('CB:status', async (node) => {
