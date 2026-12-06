@@ -6,6 +6,7 @@ const MAX_BYTES = Number(process.env.MAX_DL_MB || 50) * 1024 * 1024;
 
 let btch = null; try { btch = require('btch-downloader'); } catch (_) {}
 let yts = null; try { yts = require('yt-search'); } catch (_) {}
+let alldl = null; try { ({ alldl } = require('rahad-all-downloader-v2')); } catch (_) {}
 
 let innertubeClient = null;
 async function getInnertube() {
@@ -18,6 +19,12 @@ async function getInnertube() {
 function extractVideoId(url) {
     const m = String(url).match(/(?:v=|youtu\.be\/|shorts\/|embed\/)([a-zA-Z0-9_-]{11})/);
     return m ? m[1] : null;
+}
+
+function extractUrl(m, query) {
+    const quoted = (m.quoted?.text || m.quoted?.body || '').trim();
+    const match = (query || quoted).match(/https?:\/\/[^\s]+/i);
+    return match ? match[0] : null;
 }
 
 const react = (sock, m, emoji) => {
@@ -34,7 +41,7 @@ async function downloadBuffer(url, expectMedia = false) {
         maxBodyLength: MAX_BYTES,
         headers: { 'User-Agent': UA }
     });
-    const mime = String(res.headers['content-type'] || 'audio/mpeg').toLowerCase();
+    const mime = String(res.headers['content-type'] || 'application/octet-stream').toLowerCase();
     const buffer = Buffer.from(res.data);
 
     if (expectMedia && (mime.includes('text/html') || mime.includes('application/json') || buffer.length < 4096)) {
@@ -148,21 +155,9 @@ async function downloadYouTubeMedia(ytUrl, isAudio) {
 
     const errors = [];
 
-    // 1. Primary: Piped instances (cookie-free proxy)
-    try {
-        return await downloadViaPiped(videoId, isAudio);
-    } catch (e) {
-        errors.push(`piped: ${e.message}`);
-    }
+    try { return await downloadViaPiped(videoId, isAudio); } catch (e) { errors.push(`piped: ${e.message}`); }
+    try { return await downloadViaPublicApis(ytUrl, isAudio); } catch (e) { errors.push(`apis: ${e.message}`); }
 
-    // 2. Secondary: Public YT downloader APIs
-    try {
-        return await downloadViaPublicApis(ytUrl, isAudio);
-    } catch (e) {
-        errors.push(`apis: ${e.message}`);
-    }
-
-    // 3. Final fallback: Innertube
     try {
         const yt = await getInnertube();
         for (const client of ['ANDROID', 'IOS', 'TV']) {
@@ -256,11 +251,105 @@ async function deliverYouTube(sock, m, mode, meta) {
     }
 }
 
+// --- UNIVERSAL SOCIAL DOWNLOADER (TikTok, IG, FB, X, Pinterest, Threads, Reddit, etc.) ---
+async function resolveUniversalMedia(url, isAudio = false) {
+    const errors = [];
+
+    // 1. Primary: rahad-all-downloader-v2
+    if (alldl) {
+        try {
+            const res = await alldl(url, { quality: isAudio ? 'audio' : 'high', retries: 2 });
+            const d = res?.data || res || {};
+            const mediaUrl = isAudio
+                ? (d.audioUrl || d.music || d.videoUrl || d.url)
+                : (d.videoUrl || d.hd || d.sd || d.imageUrl || d.url);
+
+            if (mediaUrl && /^https?:\/\//i.test(mediaUrl)) {
+                return {
+                    items: [mediaUrl],
+                    title: d.title || 'Downloaded Media',
+                    source: d.source || 'Social Media'
+                };
+            }
+            if (Array.isArray(d.images) && d.images.length) {
+                return { items: d.images.slice(0, 5), title: d.title || 'Media', source: d.source || 'Social Media' };
+            }
+        } catch (e) {
+            errors.push(`alldl: ${e.message}`);
+        }
+    }
+
+    // 2. Fallback: btch-downloader (platform-specific)
+    if (btch) {
+        try {
+            if (/(?:facebook\.com|fb\.watch)/i.test(url) && btch.fbdown) {
+                const r = await btch.fbdown(url);
+                const pick = r?.HD || r?.Normal_video || r?.hd || r?.sd || r?.url;
+                if (pick) return { items: [pick], title: r?.title || 'Facebook Video', source: 'Facebook' };
+            } else if (/(?:twitter\.com|x\.com)/i.test(url) && btch.twitter) {
+                const r = await btch.twitter(url);
+                const pick = r?.url?.[0]?.hd || r?.url?.[0]?.sd || r?.HD || r?.url;
+                if (pick) return { items: [pick], title: r?.title || 'X / Twitter', source: 'X' };
+            } else if (/instagram\.com/i.test(url) && btch.igdl) {
+                const r = await btch.igdl(url);
+                const list = (Array.isArray(r) ? r : (r?.result || [])).map((x) => x.url).filter(Boolean).slice(0, 5);
+                if (list.length) return { items: list, title: 'Instagram', source: 'Instagram' };
+            } else if (/tiktok\.com/i.test(url) && btch.ttdl) {
+                const r = await btch.ttdl(url);
+                const pick = isAudio ? (r?.audio?.[0] || r?.audio) : (r?.video?.[0] || r?.video);
+                if (pick) return { items: [pick], title: r?.title || 'TikTok', source: 'TikTok' };
+            } else if (btch.aio) {
+                const r = await btch.aio(url);
+                const pick = r?.url || r?.medias?.[0]?.url;
+                if (pick) return { items: [pick], title: r?.title || 'Media', source: 'Universal' };
+            }
+        } catch (e) {
+            errors.push(`btch: ${e.message}`);
+        }
+    }
+
+    throw new Error(errors.length ? errors.join(' | ') : 'Install rahad-all-downloader-v2 for universal downloads');
+}
+
+async function deliverUniversal(sock, m, url, isAudio = false) {
+    const botName = process.env.BOT_NAME || 'TECHBROS-MD ❄️';
+    const quoted = m.raw || m;
+    react(sock, m, '⏳');
+
+    const resolved = await resolveUniversalMedia(url, isAudio);
+    const title = String(resolved.title || 'Media').slice(0, 140);
+    const safeName = title.replace(/[^\w\s-]/g, '').slice(0, 50) || 'techbros_media';
+
+    for (let i = 0; i < resolved.items.length; i++) {
+        const { buffer, mime } = await downloadBuffer(resolved.items[i], true);
+        const cap = i === 0 ? `📥 *${resolved.source}*\n${title}\n_${botName}_` : '';
+
+        if (isAudio || mime.includes('audio')) {
+            await sock.sendMessage(m.chat, {
+                audio: buffer,
+                mimetype: 'audio/mpeg',
+                fileName: `${safeName}.mp3`
+            }, { quoted });
+        } else if (mime.includes('image')) {
+            await sock.sendMessage(m.chat, { image: buffer, caption: cap }, { quoted });
+        } else {
+            await sock.sendMessage(m.chat, { video: buffer, mimetype: 'video/mp4', caption: cap }, { quoted });
+        }
+    }
+    react(sock, m, '✅');
+}
+
 module.exports = {
     name: 'download',
-    aliases: ['play', 'song', 'video', 'ytmp3', 'ytmp4', 'audiodoc', 'videodoc', 'dlpick', 'uimode', 'setui', 'tt', 'tiktok', 'ig', 'insta', 'gitclone', 'git'],
+    aliases: [
+        'dl', 'alldl', 'media',
+        'play', 'song', 'video', 'ytmp3', 'ytmp4', 'audiodoc', 'videodoc', 'dlpick',
+        'uimode', 'setui',
+        'tt', 'tiktok', 'ig', 'insta', 'fb', 'facebook', 'x', 'twitter', 'pin', 'pinterest', 'threads', 'reddit',
+        'gitclone', 'git'
+    ],
     category: 'download',
-    description: 'Downloader with Button/Number UI switch & Document support.',
+    description: 'Universal downloader (YT, TikTok, IG, FB, X, Pinterest, GitHub) with Button/Number UI.',
 
     async execute(sock, m, args) {
         const prefix = process.env.PREFIX || '.';
@@ -285,8 +374,18 @@ module.exports = {
             return deliverYouTube(sock, m, mode, { url, title: 'YouTube' });
         }
 
-        if (!query) {
-            return m.reply(`📥 *${botName} Downloader*\n• \`${prefix}play <song>\` (Picker: Audio/Video/Doc)\n• \`${prefix}audiodoc <song>\` | \`${prefix}videodoc <title>\`\n• \`${prefix}tt <link>\` | \`${prefix}ig <link>\` | \`${prefix}gitclone <url>\`\n• \`${prefix}uimode button|number\` (Now: *${getUiMode()}*)`);
+        const extractedUrl = extractUrl(m, query);
+
+        if (!query && !extractedUrl) {
+            return m.reply(
+                `📥 *${botName} Universal Downloader*\n` +
+                `• \`${prefix}dl <any link>\` — Auto-detect (TT, IG, FB, X, YT, Pin, etc.)\n` +
+                `• \`${prefix}dl mp3 <link>\` — Audio only\n` +
+                `• \`${prefix}play <song>\` — YouTube Picker (Audio/Video/Doc)\n` +
+                `• \`${prefix}audiodoc <song>\` | \`${prefix}videodoc <title>\`\n` +
+                `• \`${prefix}tt\` | \`${prefix}ig\` | \`${prefix}fb\` | \`${prefix}x\` | \`${prefix}pin\` | \`${prefix}gitclone\`\n` +
+                `• \`${prefix}uimode button|number\` (Now: *${getUiMode()}*)`
+            );
         }
 
         try {
@@ -294,7 +393,7 @@ module.exports = {
             if (['play', 'song', 'video'].includes(cmd)) {
                 react(sock, m, '🔎');
                 const isYt = /(?:youtube\.com|youtu\.be)/i.test(query);
-                const meta = isYt ? { url: query, title: 'YouTube Media', author: '', duration: '', thumbnail: '' } : await searchYouTube(query);
+                const meta = isYt ? { url: extractedUrl || query, title: 'YouTube Media', author: '', duration: '', thumbnail: '' } : await searchYouTube(query);
                 const thumb = await fetchThumb(meta.thumbnail);
 
                 return sendChoice(sock, m, {
@@ -311,42 +410,17 @@ module.exports = {
                 });
             }
 
-            // --- DIRECT ONE-SHOT SHORTCUTS ---
+            // --- DIRECT ONE-SHOT YT SHORTCUTS ---
             if (['ytmp3', 'ytmp4', 'audiodoc', 'videodoc'].includes(cmd)) {
                 const isYt = /(?:youtube\.com|youtu\.be)/i.test(query);
-                const meta = isYt ? { url: query, title: 'YouTube' } : await searchYouTube(query);
+                const meta = isYt ? { url: extractedUrl || query, title: 'YouTube' } : await searchYouTube(query);
                 const modeMap = { ytmp3: 'audio', ytmp4: 'video', audiodoc: 'audiodoc', videodoc: 'videodoc' };
                 return deliverYouTube(sock, m, modeMap[cmd], meta);
             }
 
-            if (['tt', 'tiktok'].includes(cmd)) {
-                if (!/tiktok\.com/i.test(query)) return m.reply('❌ Send a valid TikTok URL.');
-                react(sock, m, '⏳');
-                const { data } = await axios.post('https://www.tikwm.com/api/', null, { params: { url: query, hd: 1 }, timeout: 15000 });
-                const d = data?.data;
-                if (!d?.hdplay && !d?.play) throw new Error('TikTok download failed');
-                const { buffer } = await downloadBuffer(d.hdplay || d.play, true);
-                await sock.sendMessage(m.chat, { video: buffer, mimetype: 'video/mp4', caption: `🎵 *TikTok*\n${d.author?.nickname ? `👤 ${d.author.nickname}\n` : ''}${(d.title || '').slice(0, 180)}\n_${botName}_` }, { quoted: m.raw || m });
-                return react(sock, m, '✅');
-            }
-
-            if (['ig', 'insta'].includes(cmd)) {
-                if (!/instagram\.com/i.test(query)) return m.reply('❌ Send a valid Instagram URL.');
-                if (!btch?.igdl) throw new Error('Install btch-downloader for Instagram');
-                react(sock, m, '⏳');
-                const res = await btch.igdl(query);
-                const items = (Array.isArray(res) ? res : (res?.result || [])).slice(0, 5);
-                if (!items.length) throw new Error('No Instagram media found');
-                for (let i = 0; i < items.length; i++) {
-                    const { buffer, mime } = await downloadBuffer(items[i].url, true);
-                    const cap = i === 0 ? `📸 *Instagram*\n_${botName}_` : '';
-                    await sock.sendMessage(m.chat, mime.includes('video') ? { video: buffer, mimetype: 'video/mp4', caption: cap } : { image: buffer, caption: cap }, { quoted: m.raw || m });
-                }
-                return react(sock, m, '✅');
-            }
-
+            // --- GITHUB REPO CLONE ---
             if (['gitclone', 'git'].includes(cmd)) {
-                const match = query.match(/github\.com\/([^/\s]+)\/([^/\s#?]+)/i);
+                const match = (extractedUrl || query).match(/github\.com\/([^/\s]+)\/([^/\s#?]+)/i);
                 if (!match) return m.reply('❌ Send a valid GitHub repo URL.');
                 react(sock, m, '⏳');
                 const [, owner, rawRepo] = match;
@@ -357,6 +431,33 @@ module.exports = {
                 await sock.sendMessage(m.chat, { document: buffer, mimetype: 'application/zip', fileName: `${repo}-${meta.default_branch || 'main'}.zip`, caption: `📦 *${meta.full_name}*\n⭐ ${meta.stargazers_count} | 🍴 ${meta.forks_count}\n_${botName}_` }, { quoted: m.raw || m });
                 return react(sock, m, '✅');
             }
+
+            // --- TIKTOK (tikwm primary -> universal fallback) ---
+            if (['tt', 'tiktok'].includes(cmd)) {
+                if (!extractedUrl || !/tiktok\.com/i.test(extractedUrl)) return m.reply('❌ Send or reply to a valid TikTok URL.');
+                react(sock, m, '⏳');
+                try {
+                    const { data } = await axios.post('https://www.tikwm.com/api/', null, { params: { url: extractedUrl, hd: 1 }, timeout: 15000 });
+                    const d = data?.data;
+                    if (!d?.hdplay && !d?.play) throw new Error('tikwm empty');
+                    const { buffer } = await downloadBuffer(d.hdplay || d.play, true);
+                    await sock.sendMessage(m.chat, { video: buffer, mimetype: 'video/mp4', caption: `🎵 *TikTok*\n${d.author?.nickname ? `👤 ${d.author.nickname}\n` : ''}${(d.title || '').slice(0, 180)}\n_${botName}_` }, { quoted: m.raw || m });
+                    return react(sock, m, '✅');
+                } catch (_) {
+                    return deliverUniversal(sock, m, extractedUrl, false);
+                }
+            }
+
+            // --- UNIVERSAL HANDLER (.dl, .fb, .ig, .x, .pin, .threads, .reddit, .download) ---
+            if (!extractedUrl) return m.reply('❌ Send or reply to a valid link.');
+            const isAudio = args.some((a) => ['mp3', 'audio', '-a'].includes(a.toLowerCase()));
+
+            // Route YouTube links inside .dl straight to your YT engine
+            if (/(?:youtube\.com|youtu\.be)/i.test(extractedUrl)) {
+                return deliverYouTube(sock, m, isAudio ? 'audio' : 'video', { url: extractedUrl, title: 'YouTube' });
+            }
+
+            return deliverUniversal(sock, m, extractedUrl, isAudio);
         } catch (err) {
             react(sock, m, '❌');
             console.error(`[DL ${cmd} ERROR]:`, err.message);

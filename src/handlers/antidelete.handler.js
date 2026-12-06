@@ -8,8 +8,18 @@ try { settings = require('../config/settings'); } catch (_) {}
 let sendChoice = null;
 try { ({ sendChoice } = require('../utils/ui')); } catch (_) {}
 
-const messageStore = new NodeCache({ stdTTL: 43200, checkperiod: 300, maxKeys: 500, useClones: false });
-const groupMetaCache = new NodeCache({ stdTTL: 1800, checkperiod: 300 });
+const MAX_STORE_KEYS = 1500;
+const messageStore = new NodeCache({ stdTTL: 43200, checkperiod: 300, useClones: false });
+const groupMetaCache = new NodeCache({ stdTTL: 1800, checkperiod: 300, useClones: false });
+const statusStore = new NodeCache({ stdTTL: 86400, checkperiod: 600, useClones: false });
+
+function safeStoreSet(key, value) {
+    const keys = messageStore.keys();
+    if (keys.length >= MAX_STORE_KEYS) {
+        messageStore.del(keys.slice(0, 150));
+    }
+    messageStore.set(String(key), value);
+}
 
 let baileysCache = null;
 async function getBaileys() {
@@ -118,9 +128,38 @@ exports.getStoredMessage = (id) => {
     return messageStore.get(String(id)) || null;
 };
 
+exports.cacheStatusMessage = (msg) => {
+    if (!msg?.message || msg.key?.remoteJid !== 'status@broadcast') return;
+    if (msg.message.protocolMessage || msg.message.reactionMessage) return;
+
+    const keys = [
+        msg.key?.participant,
+        msg.key?.participantAlt,
+        toPnJid(msg.key?.participant || '')
+    ].filter(Boolean);
+
+    for (const k of keys) {
+        const list = statusStore.get(k) || [];
+        list.push(msg);
+        if (list.length > 5) list.shift();
+        statusStore.set(k, list);
+    }
+};
+
 exports.cacheIncomingMessage = (msg) => {
     if (!msg || !msg.message) return;
-    if (msg.message.protocolMessage || msg.message.reactionMessage || msg.message.editedMessage) return;
+
+    const remoteJid = msg.key?.remoteJid || '';
+    if (remoteJid === 'status@broadcast' || remoteJid.endsWith('@newsletter')) return;
+
+    // Skip noise packets & group status mention spam
+    if (
+        msg.message.protocolMessage ||
+        msg.message.reactionMessage ||
+        msg.message.editedMessage ||
+        msg.message.pollUpdateMessage ||
+        msg.message.groupStatusMentionMessage
+    ) return;
 
     const keyId = msg.key?.id;
     const serverId = msg.key?.server_id;
@@ -130,12 +169,12 @@ exports.cacheIncomingMessage = (msg) => {
         const existingStr = existing ? JSON.stringify(existing.message || {}) : '';
         const isExistingVO = existingStr.includes('viewOnceMessage') || existingStr.includes('"viewOnce":true');
         if (!isExistingVO) {
-            messageStore.set(String(keyId), msg);
+            safeStoreSet(keyId, msg);
         }
     }
 
     if (serverId) {
-        messageStore.set(String(serverId), msg);
+        safeStoreSet(serverId, msg);
     }
 };
 
@@ -218,6 +257,59 @@ async function recoverDeletedMessage(sock, chatJid, deletedMsgId) {
                     mentions: senderInfo.mentions
                 });
             }
+        } else if (type === 'statusMentionMessage') {
+            const lookupKeys = [rawSender, altSender, toPnJid(rawSender || '')].filter(Boolean);
+            let matchedStatus = null;
+
+            for (const k of lookupKeys) {
+                const list = statusStore.get(k);
+                if (list?.length) {
+                    matchedStatus = list[list.length - 1];
+                    break;
+                }
+            }
+
+            if (matchedStatus?.message) {
+                const statusContent = normalizeMessageContent(matchedStatus.message) || matchedStatus.message;
+                const statusType = getContentType(statusContent);
+                const statusTitle = `🛡️ *TECHBROS ANTI-DELETE (STATUS)*`;
+
+                if (statusType === 'imageMessage' || statusType === 'videoMessage') {
+                    const mediaType = statusType.replace('Message', '');
+                    const stream = await downloadContentFromMessage(statusContent[statusType], mediaType);
+                    const chunks = [];
+                    for await (const chunk of stream) chunks.push(chunk);
+                    const buffer = Buffer.concat(chunks);
+
+                    const origCap = statusContent[statusType]?.caption ? `\n\n💬 *Caption:*\n> ${statusContent[statusType].caption}` : '';
+                    const caption = `${statusTitle}\n\n${metaBlock}${origCap}${linkFooter}`;
+
+                    await sock.sendMessage(targetJid, {
+                        [mediaType]: buffer,
+                        caption,
+                        mentions: senderInfo.mentions
+                    });
+                } else {
+                    const statusText = extractText(statusContent) || '📢 Mentioned you in a WhatsApp Status (deleted)';
+                    const body = `${metaBlock}\n\n📢 *Deleted Status Mention:*\n> ${statusText.replace(/\n/g, '\n> ')}`;
+                    await sendTextAlert(sock, targetJid, statusTitle, body, senderInfo.mentions, chatCtx.inviteUrl);
+                }
+            } else {
+                const body = `${metaBlock}\n\n💬 *Deleted Message:*\n> 📢 Mentioned you in a WhatsApp Status (media not cached)`;
+                await sendTextAlert(sock, targetJid, title, body, senderInfo.mentions, chatCtx.inviteUrl);
+            }
+        } else if (type === 'pollCreationMessage' || type === 'pollCreationMessageV3') {
+            const poll = content[type];
+            const options = (poll?.options || []).map((o) => `• ${o.optionName}`).join('\n');
+            const body = `${metaBlock}\n\n📊 *Deleted Poll:*\n*${poll?.name || 'Poll'}*\n${options}`;
+            await sendTextAlert(sock, targetJid, title, body, senderInfo.mentions, chatCtx.inviteUrl);
+        } else if (type === 'contactMessage') {
+            const body = `${metaBlock}\n\n👤 *Deleted Contact:*\n> ${content.contactMessage?.displayName || 'Unknown'}`;
+            await sendTextAlert(sock, targetJid, title, body, senderInfo.mentions, chatCtx.inviteUrl);
+        } else if (type === 'locationMessage') {
+            const { degreesLatitude, degreesLongitude } = content.locationMessage || {};
+            const body = `${metaBlock}\n\n📍 *Deleted Location:*\n> https://maps.google.com/?q=${degreesLatitude},${degreesLongitude}`;
+            await sendTextAlert(sock, targetJid, title, body, senderInfo.mentions, chatCtx.inviteUrl);
         } else {
             const fallbackText = extractText(content) || `_(${type || 'Unknown message type'})_`;
             const body = `${metaBlock}\n\n💬 *Deleted Message:*\n> ${fallbackText}`;
@@ -252,9 +344,8 @@ async function processEdit(sock, chatJid, origId, editedPayload, fallbackPushNam
         if (!beforeText && !afterText) return;
         if (beforeText === afterText) return;
 
-        // Update cache so a second edit compares against the latest version
         cachedMsg.message = editedPayload;
-        messageStore.set(String(origId), cachedMsg);
+        safeStoreSet(origId, cachedMsg);
 
         const rawSender = cachedMsg.key?.participant || cachedMsg.key?.remoteJid || chatJid;
         const altSender = cachedMsg.key?.participantAlt || cachedMsg.key?.remoteJidAlt || '';
@@ -323,7 +414,6 @@ exports.handleMessageUpdates = async (sock, updates) => {
             continue;
         }
 
-        // Catch edits delivered via messages.update
         if (update?.message) {
             const proto = findEditProtocol(update.message);
             if (proto) {

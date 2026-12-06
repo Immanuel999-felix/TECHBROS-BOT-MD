@@ -53,14 +53,27 @@ module.exports = {
         const prefix = process.env.PREFIX || '.';
         const botName = process.env.BOT_NAME || 'TECHBROS-MD ❄️';
         const mode = (process.env.MODE || 'public').toUpperCase();
+        const chatJid = m.chat || m.key?.remoteJid;
+        const quoted = m.raw || m;
         const cats = scanCategories();
         const catNames = Object.keys(cats).sort();
         const cmd = ((m.body || m.text || '').trim().split(/\s+/)[0] || '').slice(prefix.length).toLowerCase();
         const arg = (args[0] || '').toLowerCase();
 
+        // .allmenu or .menu all -> rotates between 3D banners & animated techbros-intro.mp4 + menu audio
         if (cmd === 'allmenu' || arg === 'all') {
             const blocks = catNames.map(c => formatCategory(c, cats[c], prefix, '')).join('\n\n');
-            return m.reply(`❄️ *${botName} — ALL COMMANDS*\n⏱️ Uptime: ${formatUptime()} | 🌐 Mode: ${mode}\n\n${blocks}\n\n_${botName}_`);
+            const allText = `❄️ *${botName} — ALL COMMANDS*\n⏱️ Uptime: ${formatUptime()} | 🌐 Mode: ${mode}\n\n${blocks}\n\n_${botName}_`;
+
+            if (sock.brand && chatJid) {
+                return sock.brand.send(chatJid, allText, {
+                    quoted,
+                    mode: 'mixed',
+                    withAudio: true,
+                    ptt: true // set to false for normal music player instead of voice note
+                });
+            }
+            return m.reply(allText);
         }
 
         if (arg && cats[arg]) {
@@ -91,12 +104,22 @@ module.exports = {
             }
         });
 
-        return sendChoice(sock, m, {
+        // Pull random 3D banner from TECHBROS-ASSETS (falls back to local assets.js if offline)
+        const bannerImg = (await sock.brand?.getImage()) || getBotBanner();
+
+        const sent = await sendChoice(sock, m, {
             title: botName,
             body,
             footer: `Switch UI: ${prefix}uimode button | number`,
-            image: getBotBanner(),
+            image: bannerImg,
             choices
         });
+
+        // Drop menu.mp3 right after the menu card
+        if (sock.brand && chatJid) {
+            sock.brand.sendAudio(chatJid, { quoted, ptt: true }).catch(() => {});
+        }
+
+        return sent;
     }
 };

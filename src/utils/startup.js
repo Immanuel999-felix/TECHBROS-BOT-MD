@@ -57,11 +57,14 @@ async function sendStartupMessage(sock, commandCount = 0) {
             ? [{ label: '📢 Official Channel', url: process.env.CHANNEL_URL }]
             : [];
 
+        // Pull dynamic 3D banner from TECHBROS-ASSETS (falls back to local assets.js if offline)
+        const bannerImg = (await sock.brand?.getImage()) || getBotBanner();
+
         await sendChoice(sock, targetJid, {
             title: botName,
             body,
             footer: 'Powered by Realest_ice❄️ & VIDZ 🤟🏻',
-            image: getBotBanner(),
+            image: bannerImg,
             choices,
             links
         });

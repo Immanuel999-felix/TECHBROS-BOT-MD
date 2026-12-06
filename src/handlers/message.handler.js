@@ -10,7 +10,6 @@ const {
     handleMessageEdit
 } = require('./antidelete.handler');
 
-
 let buildAuthContext = null;
 let checkCommandPermissions = null;
 try {
@@ -19,6 +18,9 @@ try {
 
 let getCommandFromLoader = null;
 try { ({ getCommand: getCommandFromLoader } = require('../core/loader')); } catch (_) {}
+
+let handleSettingsReply = null;
+try { ({ handleSettingsReply } = require('../commands/system/settings')); } catch (_) {}
 
 let db = null;
 try { db = require('../database'); } catch (_) {}
@@ -39,6 +41,16 @@ function unwrapMessage(msg) {
 
 function extractBody(rawMessage = {}) {
     const m = unwrapMessage(rawMessage);
+
+    // Parse native flow / single_select button replies (e.g. gifted-btns)
+    const paramsJson = m.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson;
+    if (paramsJson) {
+        try {
+            const parsed = JSON.parse(paramsJson);
+            if (parsed?.id) return String(parsed.id);
+        } catch (_) {}
+    }
+
     return (
         m.conversation ||
         m.extendedTextMessage?.text ||
@@ -48,7 +60,6 @@ function extractBody(rawMessage = {}) {
         m.buttonsResponseMessage?.selectedButtonId ||
         m.listResponseMessage?.singleSelectReply?.selectedRowId ||
         m.templateButtonReplyMessage?.selectedId ||
-        m.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson ||
         ''
     );
 }
@@ -108,7 +119,8 @@ function lookupCommand(commands, name) {
 
 async function handleMessage(sock, rawMsg, commands = new Map()) {
     if (!rawMsg?.message || !rawMsg?.key) return;
-    if (rawMsg.key.remoteJid === 'status@broadcast') return;
+    const remoteJid = rawMsg.key.remoteJid || '';
+    if (remoteJid === 'status@broadcast' || remoteJid.endsWith('@newsletter')) return;
 
     // Passively learn LID <-> real phone number from every incoming message
     learnFromMessage(rawMsg);
@@ -116,12 +128,12 @@ async function handleMessage(sock, rawMsg, commands = new Map()) {
     // Handle Anti-Delete revokes and cache incoming messages
     const wasRevoke = await handleMessageRevoke(sock, rawMsg);
     if (wasRevoke) return;
-    
+
     const wasEdit = await handleMessageEdit(sock, rawMsg);
     if (wasEdit) return;
     cacheIncomingMessage(rawMsg);
 
-    const chat = rawMsg.key.remoteJid;
+    const chat = remoteJid;
     const isGroup = chat.endsWith('@g.us');
     const unwrapped = unwrapMessage(rawMsg.message);
     const body = extractBody(unwrapped).trim();
@@ -132,6 +144,18 @@ async function handleMessage(sock, rawMsg, commands = new Map()) {
             const dbPrefix = await db.getSetting('prefix', prefix);
             if (dbPrefix) prefix = String(dbPrefix);
         } catch (_) {}
+    }
+
+    // Handle plain number replies ("1", "2", etc.) for active .settings menus
+    if (handleSettingsReply && /^\d+$/.test(body)) {
+        const rawSender = rawMsg.key.participantAlt || rawMsg.key.participant || rawMsg.key.remoteJidAlt || chat;
+        const resolvedSender = await resolveToPn(sock, rawSender);
+        const handled = await handleSettingsReply(
+            sock,
+            { chat, sender: resolvedSender, body, raw: rawMsg },
+            prefix
+        );
+        if (handled) return;
     }
 
     if (!body || !body.startsWith(prefix)) return;

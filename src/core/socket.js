@@ -15,8 +15,13 @@ const {
 const { saveMapping } = require('../utils/jid');
 const { sendStartupMessage } = require('../utils/startup');
 const { attachVvCache } = require('../utils/vvCache');
+const banner = require('../utils/banner');
 const { handleMessage } = require('../handlers/message.handler');
-const { handleMessageUpdates, getStoredMessage } = require('../handlers/antidelete.handler');
+const {
+    handleMessageUpdates,
+    getStoredMessage,
+    cacheStatusMessage
+} = require('../handlers/antidelete.handler');
 
 // Prevent unhandled errors from silently crashing or freezing Node
 if (!global.__techbrosErrorGuards) {
@@ -219,7 +224,7 @@ async function startSocket(commands = new Map()) {
             return stored?.message || undefined;
         }
     });
-    
+
     require('../utils/presenceTracker').attachPresenceTracker(sock);
 
     activeSock = sock;
@@ -228,8 +233,16 @@ async function startSocket(commands = new Map()) {
     sock.lastEventAt = Date.now();
     attachVvCache(sock);
 
+    sock.brand = {
+        getImage: banner.getImage,
+        getVideo: banner.getVideo,
+        getAudio: banner.getAudio,
+        getMedia: banner.getMedia,
+        sendAudio: (jid, opts) => banner.sendAudio(sock, jid, opts),
+        send: (jid, caption, opts) => banner.sendBranded(sock, jid, caption, opts)
+    };
 
-        // FIX (Baileys #2858): Ack top-level <status> stanzas so WhatsApp releases held-back messages
+    // FIX (Baileys #2858): Ack top-level <status> stanzas so WhatsApp releases held-back messages
     sock.ws?.on('CB:status', async (node) => {
         try {
             const { from, id, participant, recipient, type } = node?.attrs || {};
@@ -253,7 +266,7 @@ async function startSocket(commands = new Map()) {
     // Trace non-status raw packets arriving from WhatsApp
     sock.ws?.on('CB:message', (node) => {
         const { from, id } = node?.attrs || {};
-        if (from && from !== 'status@broadcast') {
+        if (from && from !== 'status@broadcast' && !from.endsWith('@newsletter')) {
             console.log(`📡 [RAW] packet from=${from} id=${id}`);
         }
     });
@@ -424,14 +437,23 @@ async function startSocket(commands = new Map()) {
 
         for (const rawMsg of messages) {
             if (!rawMsg?.message) continue;
-            if (rawMsg.key?.remoteJid === 'status@broadcast') continue;
+            const jid = rawMsg.key?.remoteJid || '';
+
+            // Cache incoming statuses silently for statusMentionMessage recovery
+            if (jid === 'status@broadcast') {
+                cacheStatusMessage(rawMsg);
+                continue;
+            }
+
+            // Skip WhatsApp Channels so they don't spam logs or caches
+            if (jid.endsWith('@newsletter')) continue;
 
             // Ignore old history sync messages on append
             const ts = Number(rawMsg.messageTimestamp || 0);
             if (type === 'append' && ts && ts < sock.bootTime - 5) continue;
 
             // Trace decrypted messages reaching the handler
-            console.log(`📩 [IN] type=${type} from=${rawMsg.key?.remoteJid} fromMe=${rawMsg.key?.fromMe} keys=${Object.keys(rawMsg.message).join(',')}`);
+            console.log(`📩 [IN] type=${type} from=${jid} fromMe=${rawMsg.key?.fromMe} keys=${Object.keys(rawMsg.message).join(',')}`);
 
             handleMessage(sock, rawMsg, commands).catch((err) => {
                 if (String(err.message || '').includes('Bad MAC')) {

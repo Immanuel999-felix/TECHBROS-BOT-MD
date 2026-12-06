@@ -9,8 +9,6 @@
     "pm2": "pm2 start ecosystem.config.js"
   },
   "dependencies": {
-    "youtubei.js": "latest",
-
     "@ffmpeg-installer/ffmpeg": "^1.1.0",
     "@vreden/youtube_scraper": "^1.2.9",
     "@whiskeysockets/baileys": "^7.0.0-rc14",
@@ -24,8 +22,10 @@
     "node-cron": "^3.0.3",
     "pino": "^9.5.0",
     "qrcode-terminal": "^0.12.0",
+    "rahad-all-downloader-v2": "^2.21.0",
     "sharp": "^0.33.5",
-    "wa-sticker-formatter": "^4.4.4"
+    "wa-sticker-formatter": "^4.4.4",
+    "youtubei.js": "latest"
   },
   "devDependencies": {
     "nodemon": "^3.1.7"
