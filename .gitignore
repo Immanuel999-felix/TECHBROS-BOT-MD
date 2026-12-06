@@ -44,14 +44,15 @@ cache/
 
 Database files
 
-database/.db
-database/.db-*
-database/.sqlite
-database/.sqlite3
-database/.sqlite-
+# Database files and runtime state
+database/presence.json
 database/vv_cache.json
+database/*.db
+database/*.db-shm
+database/*.db-wal
+database/*.sqlite
+database/*.sqlite3
 database/*.backup
-
 Logs
 
 logs/
