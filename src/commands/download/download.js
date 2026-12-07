@@ -84,7 +84,7 @@ function firstSuccess(promises) {
     });
 }
 
-// Detect real audio format from magic bytes so WhatsApp never rejects M4A/WebM/MP3
+// Detect real audio container from magic bytes
 function detectAudioFormat(buffer) {
     if (!Buffer.isBuffer(buffer) || buffer.length < 12) {
         return { mime: 'audio/mpeg', ext: 'mp3' };
@@ -101,7 +101,7 @@ function detectAudioFormat(buffer) {
     return { mime: 'audio/mpeg', ext: 'mp3' };
 }
 
-async function downloadBuffer(url, expectMedia = false, extraHeaders = {}) {
+async function downloadBuffer(url, expectMedia = false, extraHeaders = {}, rejectWebm = false) {
     const res = await axios.get(url, {
         responseType: 'arraybuffer',
         timeout: 25000,
@@ -115,6 +115,9 @@ async function downloadBuffer(url, expectMedia = false, extraHeaders = {}) {
 
     if (expectMedia && (mime.includes('text/html') || mime.includes('application/json') || buffer.length < 4096)) {
         throw new Error(`Invalid media response (${mime}, ${buffer.length} bytes)`);
+    }
+    if (rejectWebm && detectAudioFormat(buffer).ext === 'webm') {
+        throw new Error('Skipped WebM stream (unsupported by WhatsApp player)');
     }
     return { buffer, mime };
 }
@@ -207,7 +210,7 @@ async function searchYouTube(query) {
 // ============================================================================
 
 async function downloadViaOceanSaver(ytUrl, isAudio) {
-    const fmt = isAudio ? 'm4a' : '720';
+    const fmt = isAudio ? 'mp3' : '720';
     const initUrl = `https://ab.cococococ.com/ajax/download.php?copyright=0&format=${fmt}&url=${encodeURIComponent(ytUrl)}&api=dfcb6d76f2f6a9894gjkege8a4ab232222`;
     const { data: init } = await axios.get(initUrl, {
         timeout: 9000,
@@ -223,7 +226,7 @@ async function downloadViaOceanSaver(ytUrl, isAudio) {
             headers: { 'User-Agent': UA, Referer: 'https://loader.to/' }
         });
         if (prog?.download_url && /^https?:\/\//i.test(prog.download_url)) {
-            const { buffer } = await downloadBuffer(prog.download_url, true);
+            const { buffer } = await downloadBuffer(prog.download_url, true, {}, isAudio);
             return {
                 buffer,
                 title: init.title || init.info?.title,
@@ -286,7 +289,7 @@ async function downloadViaPublicApis(ytUrl, isAudio) {
                 nested?.download_url;
 
             if (!dlUrl || !/^https?:\/\//i.test(dlUrl)) throw new Error('No URL');
-            const { buffer } = await downloadBuffer(dlUrl, true);
+            const { buffer } = await downloadBuffer(dlUrl, true, {}, isAudio);
             return {
                 buffer,
                 title: r?.title || data?.title,
@@ -329,7 +332,7 @@ async function downloadViaCobalt(ytUrl, isAudio) {
             );
             const dlUrl = data?.url;
             if (!dlUrl || !/^https?:\/\//i.test(dlUrl)) throw new Error(data?.error?.code || 'No Cobalt stream');
-            const { buffer } = await downloadBuffer(dlUrl, true);
+            const { buffer } = await downloadBuffer(dlUrl, true, {}, isAudio);
             return { buffer, title: data?.filename?.replace(/\.\w+$/, '') };
         } catch (e) {
             throw new Error(`${host}: ${e.message}`);
@@ -352,7 +355,7 @@ async function downloadViaPackages(ytUrl, isAudio) {
                     ? (r?.mp3 || r?.audio || r?.result?.mp3 || r?.data?.mp3 || r?.url)
                     : (r?.mp4 || r?.video || r?.result?.mp4 || r?.data?.mp4 || r?.url);
                 if (!dlUrl || !/^https?:\/\//i.test(dlUrl)) throw new Error(`No link from btch.${fnName}`);
-                const { buffer } = await downloadBuffer(dlUrl, true);
+                const { buffer } = await downloadBuffer(dlUrl, true, {}, isAudio);
                 return { buffer, title: r?.title, thumbnail: r?.thumb || r?.thumbnail };
             } catch (e) {
                 errs.push(`btch.${fnName}: ${e.message}`);
@@ -366,7 +369,7 @@ async function downloadViaPackages(ytUrl, isAudio) {
             const d = res?.data || res || {};
             const dlUrl = isAudio ? (d.audioUrl || d.music || d.url) : (d.videoUrl || d.hd || d.sd || d.url);
             if (!dlUrl || !/^https?:\/\//i.test(dlUrl)) throw new Error('No link from alldl');
-            const { buffer } = await downloadBuffer(dlUrl, true);
+            const { buffer } = await downloadBuffer(dlUrl, true, {}, isAudio);
             return { buffer, title: d.title, thumbnail: d.thumbnail };
         } catch (e) {
             errs.push(`alldl: ${e.message}`);
@@ -381,7 +384,7 @@ async function downloadViaPackages(ytUrl, isAudio) {
                 filter: isAudio ? 'audioonly' : 'audioandvideo'
             });
             if (!format?.url) throw new Error('No ytdl format');
-            const { buffer } = await downloadBuffer(format.url, true);
+            const { buffer } = await downloadBuffer(format.url, true, {}, isAudio);
             return {
                 buffer,
                 title: info.videoDetails?.title,
@@ -406,14 +409,15 @@ async function downloadViaInvidiousAndPiped(videoId, isAudio) {
                 timeout: 8000,
                 headers: { 'User-Agent': UA }
             });
+            // Prefer audio/mp4 (M4A/AAC) over WebM so WhatsApp plays it natively
             const pool = isAudio
-                ? (data?.adaptiveFormats || []).filter((f) => String(f.type || '').startsWith('audio/'))
+                ? (data?.adaptiveFormats || []).filter((f) => String(f.type || '').startsWith('audio/mp4'))
                     .sort((a, b) => Number(b.bitrate || 0) - Number(a.bitrate || 0))
                 : (data?.formatStreams || []).filter((f) => String(f.container || '').includes('mp4'));
 
             const pick = pool[0];
-            if (!pick?.url) throw new Error('No stream');
-            const { buffer } = await downloadBuffer(pick.url, true);
+            if (!pick?.url) throw new Error('No MP4/M4A stream');
+            const { buffer } = await downloadBuffer(pick.url, true, {}, isAudio);
             return { buffer, title: data.title, thumbnail: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` };
         } catch (e) {
             throw new Error(`${host}: ${e.message}`);
@@ -428,11 +432,12 @@ async function downloadViaInvidiousAndPiped(videoId, isAudio) {
                 headers: { 'User-Agent': UA }
             });
             const list = isAudio
-                ? (data?.audioStreams || []).sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0))
+                ? (data?.audioStreams || []).filter((s) => String(s.mimeType || '').includes('mp4'))
+                    .sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0))
                 : (data?.videoStreams || []).filter((s) => !s.videoOnly);
             const pick = list[0];
-            if (!pick?.url) throw new Error('No stream');
-            const { buffer } = await downloadBuffer(pick.url, true);
+            if (!pick?.url) throw new Error('No MP4/M4A stream');
+            const { buffer } = await downloadBuffer(pick.url, true, {}, isAudio);
             return { buffer, title: data.title, thumbnail: data.thumbnailUrl };
         } catch (e) {
             throw new Error(`${host}: ${e.message}`);
@@ -442,7 +447,7 @@ async function downloadViaInvidiousAndPiped(videoId, isAudio) {
     return firstSuccess([...invAttempts, ...pipedAttempts]);
 }
 
-// Fast direct Google CDN extractor (1-2s when not IP-blocked)
+// Fast direct Google CDN extractor (format: 'mp4' forces M4A/MP4 instead of WebM)
 async function downloadViaInnertubeFast(videoId, isAudio, forceFresh = false) {
     const yt = await getInnertube(forceFresh);
     const clients = ['TV_EMBEDDED', 'ANDROID_VR'];
@@ -456,7 +461,7 @@ async function downloadViaInnertubeFast(videoId, isAudio, forceFresh = false) {
         const stream = await yt.download(videoId, {
             type: isAudio ? 'audio' : 'video+audio',
             quality: 'best',
-            format: 'any',
+            format: 'mp4',
             client
         });
         const chunks = [];
@@ -468,6 +473,9 @@ async function downloadViaInnertubeFast(videoId, isAudio, forceFresh = false) {
         }
         const buffer = Buffer.concat(chunks);
         if (buffer.length < 4096) throw new Error(`${client} empty stream`);
+        if (isAudio && detectAudioFormat(buffer).ext === 'webm') {
+            throw new Error(`${client} returned WebM`);
+        }
         return {
             buffer,
             title: info.basic_info?.title || 'YouTube Media',
@@ -489,7 +497,6 @@ async function runYouTubeWave(canonicalUrl, videoId, isAudio, waveNum) {
             downloadViaInvidiousAndPiped(videoId, isAudio)
         ]);
     } catch (firstErr) {
-        // Fallback to installed npm packages if all fast engines failed
         try {
             return await downloadViaPackages(canonicalUrl, isAudio);
         } catch (pkgErr) {
@@ -504,7 +511,6 @@ async function downloadYouTubeMedia(ytUrl, isAudio, usePrefetch = true) {
     if (!videoId) throw new Error('Invalid YouTube URL');
     const canonicalUrl = `https://www.youtube.com/watch?v=${videoId}`;
 
-    // Reuse background pre-fetched audio if available
     if (isAudio && usePrefetch) {
         prunePrefetchCache();
         const cached = PREFETCH_CACHE.get(videoId);
@@ -534,7 +540,6 @@ async function downloadYouTubeMedia(ytUrl, isAudio, usePrefetch = true) {
     throw new Error('All YouTube providers failed right now. Reply `.resend` to the card to retry.');
 }
 
-// Kick off silent background download while user reads the .play card
 function warmAudioPrefetch(ytUrl) {
     const videoId = extractVideoId(ytUrl);
     if (!videoId) return;
@@ -581,20 +586,11 @@ async function deliverYouTube(sock, m, mode, meta) {
                 caption: `📁 *${title}*\n_${info}_`
             }, quoted ? { quoted } : {});
         } else if (isAudio) {
+            // Pure audioMessage without externalAdReply so WhatsApp never renders a blank bubble
             await sock.sendMessage(chatJid, {
                 audio: dl.buffer,
                 mimetype: audioFmt.mime,
-                fileName: `${safeName}.${audioFmt.ext}`,
-                contextInfo: {
-                    externalAdReply: {
-                        title: title.slice(0, 60),
-                        body: info.slice(0, 80),
-                        mediaType: 1,
-                        renderLargerThumbnail: true,
-                        ...(Buffer.isBuffer(finalThumb) ? { thumbnail: finalThumb } : {}),
-                        sourceUrl: meta.url
-                    }
-                }
+                ptt: false
             }, quoted ? { quoted } : {});
         } else {
             await sock.sendMessage(chatJid, {
@@ -673,10 +669,9 @@ async function deliverUniversal(sock, m, url, isAudio = false) {
 
     const resolved = await resolveUniversalMedia(url, isAudio);
     const title = String(resolved.title || 'Media').slice(0, 140);
-    const safeName = title.replace(/[^\w\s-]/g, '').slice(0, 50) || 'techbros_media';
 
     for (let i = 0; i < resolved.items.length; i++) {
-        const { buffer, mime } = await downloadBuffer(resolved.items[i], true);
+        const { buffer, mime } = await downloadBuffer(resolved.items[i], true, {}, isAudio);
         const cap = i === 0 ? `📥 *${resolved.source}*\n${title}\n_${botName}_` : '';
 
         if (isAudio || mime.includes('audio')) {
@@ -684,7 +679,7 @@ async function deliverUniversal(sock, m, url, isAudio = false) {
             await sock.sendMessage(chatJid, {
                 audio: buffer,
                 mimetype: fmt.mime,
-                fileName: `${safeName}.${fmt.ext}`
+                ptt: false
             }, { quoted });
         } else if (mime.includes('image')) {
             await sock.sendMessage(chatJid, { image: buffer, caption: cap }, { quoted });
@@ -714,7 +709,6 @@ module.exports = {
         const query = args.join(' ').trim();
         const chatJid = getChatJid(m);
 
-        // --- UI MODE SWITCH (.uimode button | number) ---
         if (['uimode', 'setui'].includes(cmd)) {
             const val = (args[0] || '').toLowerCase();
             if (!['button', 'number'].includes(val)) {
@@ -724,7 +718,6 @@ module.exports = {
             return m.reply(`✅ UI Mode switched to *${next.toUpperCase()}*.`);
         }
 
-        // --- BUTTON CALLBACK HANDLER (.dlpick <mode> <url>) ---
         if (cmd === 'dlpick') {
             const [mode, url] = args;
             if (!mode || !url) return;
@@ -735,7 +728,6 @@ module.exports = {
         const extractedUrl = extractUrl(m, query);
         const targetInput = extractedUrl || query;
 
-        // --- MANUAL RESEND ANYTIME (.resend / .retry [1-4|audio|video|audiodoc|videodoc]) ---
         if (['resend', 'retry'].includes(cmd)) {
             if (!extractedUrl) {
                 return m.reply(`❌ Reply to any YouTube card or pass a link with \`${prefix}resend\`.`);
@@ -770,13 +762,11 @@ module.exports = {
         }
 
         try {
-            // --- INTERACTIVE PICKER (.play / .song / .video) ---
             if (['play', 'song', 'video'].includes(cmd)) {
                 react(sock, m, '🔎');
                 const meta = await searchYouTube(targetInput);
                 const thumb = await fetchThumb(meta.thumbnail, sock);
 
-                // Start pre-fetching audio immediately in background while card is displayed
                 if (cmd !== 'video') warmAudioPrefetch(meta.url);
 
                 try {
@@ -801,14 +791,12 @@ module.exports = {
                 }
             }
 
-            // --- DIRECT ONE-SHOT YT SHORTCUTS ---
             if (['ytmp3', 'ytmp4', 'audiodoc', 'videodoc'].includes(cmd)) {
                 const meta = await searchYouTube(targetInput);
                 const modeMap = { ytmp3: 'audio', ytmp4: 'video', audiodoc: 'audiodoc', videodoc: 'videodoc' };
                 return deliverYouTube(sock, m, modeMap[cmd], meta);
             }
 
-            // --- GITHUB REPO CLONE ---
             if (['gitclone', 'git'].includes(cmd)) {
                 const match = targetInput.match(/github\.com\/([^/\s]+)\/([^/\s#?]+)/i);
                 if (!match) return m.reply('❌ Send a valid GitHub repo URL.');
@@ -827,7 +815,6 @@ module.exports = {
                 return react(sock, m, '✅');
             }
 
-            // --- TIKTOK (tikwm primary -> universal fallback) ---
             if (['tt', 'tiktok'].includes(cmd)) {
                 if (!extractedUrl || !/tiktok\.com/i.test(extractedUrl)) return m.reply('❌ Send or reply to a valid TikTok URL.');
                 react(sock, m, '⏳');
@@ -847,7 +834,6 @@ module.exports = {
                 }
             }
 
-            // --- UNIVERSAL HANDLER (.dl, .fb, .ig, .x, .pin, .threads, .reddit, .download) ---
             if (!extractedUrl) return m.reply('❌ Send or reply to a valid link.');
             const isAudio = args.some((a) => ['mp3', 'audio', '-a'].includes(a.toLowerCase()));
 
