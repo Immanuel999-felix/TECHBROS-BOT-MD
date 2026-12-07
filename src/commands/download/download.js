@@ -22,6 +22,17 @@ async function getInnertube(forceFresh = false) {
     return innertubeClient;
 }
 
+// Short-lived RAM cache so audio pre-fetches while user reads the .play card
+const PREFETCH_CACHE = new Map();
+const PREFETCH_TTL = 2 * 60 * 1000;
+
+function prunePrefetchCache() {
+    const now = Date.now();
+    for (const [k, v] of PREFETCH_CACHE.entries()) {
+        if (now - v.ts > PREFETCH_TTL) PREFETCH_CACHE.delete(k);
+    }
+}
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const isYouTubeUrl = (str) => /(?:youtube\.com|youtu\.be|music\.youtube\.com)/i.test(String(str || ''));
 
@@ -93,7 +104,7 @@ function detectAudioFormat(buffer) {
 async function downloadBuffer(url, expectMedia = false, extraHeaders = {}) {
     const res = await axios.get(url, {
         responseType: 'arraybuffer',
-        timeout: 45000,
+        timeout: 25000,
         maxRedirects: 5,
         maxContentLength: MAX_BYTES,
         maxBodyLength: MAX_BYTES,
@@ -114,7 +125,7 @@ async function fetchThumb(url, sock) {
             const cleanUrl = String(url).replace(/\.webp(\?.*)?$/i, '.jpg');
             const res = await axios.get(cleanUrl, {
                 responseType: 'arraybuffer',
-                timeout: 8000,
+                timeout: 6000,
                 headers: { 'User-Agent': UA }
             });
             const buf = Buffer.from(res.data);
@@ -168,7 +179,7 @@ async function searchYouTube(query) {
     }
 
     const { data: html } = await axios.get(`https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`, {
-        timeout: 12000,
+        timeout: 10000,
         headers: { 'User-Agent': UA, 'Accept-Language': 'en-US,en;q=0.9' }
     });
     const m = html.match(/var ytInitialData\s*=\s*(\{.+?\});<\/script>/);
@@ -192,51 +203,40 @@ async function searchYouTube(query) {
 }
 
 // ============================================================================
-// YOUTUBE PROVIDERS (Multi-Layer + Automatic Request Resend)
+// YOUTUBE PROVIDERS (Raced Simultaneously for Fastest Possible Hit)
 // ============================================================================
 
-// 1. Two-step async conversion cluster (handles VEVO & copyright music videos reliably)
 async function downloadViaOceanSaver(ytUrl, isAudio) {
-    const formats = isAudio ? ['mp3', 'm4a'] : ['720', '360'];
-    const errs = [];
+    const fmt = isAudio ? 'm4a' : '720';
+    const initUrl = `https://ab.cococococ.com/ajax/download.php?copyright=0&format=${fmt}&url=${encodeURIComponent(ytUrl)}&api=dfcb6d76f2f6a9894gjkege8a4ab232222`;
+    const { data: init } = await axios.get(initUrl, {
+        timeout: 9000,
+        headers: { 'User-Agent': UA, Referer: 'https://loader.to/' }
+    });
+    if (!init?.id) throw new Error('No job ID');
 
-    for (const fmt of formats) {
-        try {
-            const initUrl = `https://ab.cococococ.com/ajax/download.php?copyright=0&format=${fmt}&url=${encodeURIComponent(ytUrl)}&api=dfcb6d76f2f6a9894gjkege8a4ab232222`;
-            const { data: init } = await axios.get(initUrl, {
-                timeout: 15000,
-                headers: { 'User-Agent': UA, Referer: 'https://loader.to/' }
-            });
-            if (!init?.id) throw new Error('No job ID');
-
-            const progUrl = `https://p.oceansaver.in/ajax/progress.php?id=${encodeURIComponent(init.id)}`;
-            for (let i = 0; i < 18; i++) {
-                await sleep(1500);
-                const { data: prog } = await axios.get(progUrl, {
-                    timeout: 10000,
-                    headers: { 'User-Agent': UA, Referer: 'https://loader.to/' }
-                });
-                if (prog?.download_url && /^https?:\/\//i.test(prog.download_url)) {
-                    const { buffer } = await downloadBuffer(prog.download_url, true);
-                    return {
-                        buffer,
-                        title: init.title || init.info?.title,
-                        thumbnail: init.info?.image
-                    };
-                }
-                if (prog?.text && /error|fail|unavailable/i.test(prog.text)) {
-                    throw new Error(prog.text);
-                }
-            }
-            throw new Error('Conversion timed out');
-        } catch (e) {
-            errs.push(`oceansaver(${fmt}): ${e.message}`);
+    const progUrl = `https://p.oceansaver.in/ajax/progress.php?id=${encodeURIComponent(init.id)}`;
+    for (let i = 0; i < 10; i++) {
+        await sleep(1200);
+        const { data: prog } = await axios.get(progUrl, {
+            timeout: 7000,
+            headers: { 'User-Agent': UA, Referer: 'https://loader.to/' }
+        });
+        if (prog?.download_url && /^https?:\/\//i.test(prog.download_url)) {
+            const { buffer } = await downloadBuffer(prog.download_url, true);
+            return {
+                buffer,
+                title: init.title || init.info?.title,
+                thumbnail: init.info?.image
+            };
+        }
+        if (prog?.text && /error|fail|unavailable/i.test(prog.text)) {
+            throw new Error(prog.text);
         }
     }
-    throw new Error(errs.join('; '));
+    throw new Error('OceanSaver timeout');
 }
 
-// 2. Parallel Proxy REST APIs
 async function downloadViaPublicApis(ytUrl, isAudio) {
     const encoded = encodeURIComponent(ytUrl);
     const endpoints = isAudio
@@ -267,7 +267,7 @@ async function downloadViaPublicApis(ytUrl, isAudio) {
         const host = new URL(ep).hostname;
         try {
             const { data } = await axios.get(ep, {
-                timeout: 16000,
+                timeout: 9000,
                 headers: { 'User-Agent': UA, Accept: 'application/json' }
             });
             const r = data?.result || data?.data || data || {};
@@ -300,7 +300,6 @@ async function downloadViaPublicApis(ytUrl, isAudio) {
     return firstSuccess(attempts);
 }
 
-// 3. Cobalt v10 Nodes (Parallel Race)
 async function downloadViaCobalt(ytUrl, isAudio) {
     const cobaltNodes = [
         'https://cobalt-api.kwiatekmiki.com',
@@ -320,7 +319,7 @@ async function downloadViaCobalt(ytUrl, isAudio) {
                     videoQuality: '720'
                 },
                 {
-                    timeout: 15000,
+                    timeout: 9000,
                     headers: {
                         'User-Agent': UA,
                         Accept: 'application/json',
@@ -340,7 +339,6 @@ async function downloadViaCobalt(ytUrl, isAudio) {
     return firstSuccess(attempts);
 }
 
-// 4. Installed npm packages (btch-downloader, rahad-all-downloader-v2, @distube/ytdl-core)
 async function downloadViaPackages(ytUrl, isAudio) {
     const errs = [];
 
@@ -397,7 +395,6 @@ async function downloadViaPackages(ytUrl, isAudio) {
     throw new Error(errs.join('; ') || 'No package match');
 }
 
-// 5. Invidious & Piped APIs (Parallel Race)
 async function downloadViaInvidiousAndPiped(videoId, isAudio) {
     const invidious = ['https://inv.nadeko.net', 'https://invidious.nerdvpn.de', 'https://yt.artemislena.eu'];
     const piped = ['https://api.piped.private.coffee', 'https://pipedapi.adminforge.de'];
@@ -406,7 +403,7 @@ async function downloadViaInvidiousAndPiped(videoId, isAudio) {
         const host = new URL(base).hostname;
         try {
             const { data } = await axios.get(`${base}/api/v1/videos/${videoId}`, {
-                timeout: 12000,
+                timeout: 8000,
                 headers: { 'User-Agent': UA }
             });
             const pool = isAudio
@@ -427,7 +424,7 @@ async function downloadViaInvidiousAndPiped(videoId, isAudio) {
         const host = new URL(base).hostname;
         try {
             const { data } = await axios.get(`${base}/streams/${videoId}`, {
-                timeout: 12000,
+                timeout: 8000,
                 headers: { 'User-Agent': UA }
             });
             const list = isAudio
@@ -445,98 +442,80 @@ async function downloadViaInvidiousAndPiped(videoId, isAudio) {
     return firstSuccess([...invAttempts, ...pipedAttempts]);
 }
 
-// 6. youtubei.js Fresh-Session Multi-Client Extractor
-async function downloadViaInnertube(videoId, isAudio, forceFresh = false) {
-    let yt = await getInnertube(forceFresh);
-    const clients = ['TV_EMBEDDED', 'ANDROID_VR', 'WEB_EMBEDDED', 'MWEB', 'IOS'];
-    const errs = [];
+// Fast direct Google CDN extractor (1-2s when not IP-blocked)
+async function downloadViaInnertubeFast(videoId, isAudio, forceFresh = false) {
+    const yt = await getInnertube(forceFresh);
+    const clients = ['TV_EMBEDDED', 'ANDROID_VR'];
 
-    for (let i = 0; i < clients.length; i++) {
-        const client = clients[i];
-        try {
-            if (i === 2) yt = await getInnertube(true);
-            const info = await yt.getBasicInfo(videoId, { client });
-            const status = info.playability_status?.status;
-            if (status && status !== 'OK') {
-                throw new Error(`${status}: ${info.playability_status?.reason || 'blocked'}`);
-            }
-
-            try {
-                const stream = await yt.download(videoId, {
-                    type: isAudio ? 'audio' : 'video+audio',
-                    quality: 'best',
-                    format: 'any',
-                    client
-                });
-                const chunks = [];
-                let total = 0;
-                for await (const chunk of stream) {
-                    total += chunk.length;
-                    if (total > MAX_BYTES) throw new Error('File exceeds MAX_DL_MB');
-                    chunks.push(chunk);
-                }
-                const buffer = Buffer.concat(chunks);
-                if (buffer.length > 4096) {
-                    return {
-                        buffer,
-                        title: info.basic_info?.title || 'YouTube Media',
-                        thumbnail: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`
-                    };
-                }
-                throw new Error('Empty stream');
-            } catch (_) {
-                const format = info.chooseFormat({
-                    type: isAudio ? 'audio' : 'video+audio',
-                    quality: 'best',
-                    format: 'any'
-                });
-                const dlUrl = format?.decipher(yt.session.player);
-                if (!dlUrl) throw new Error('No stream URL');
-                const { buffer } = await downloadBuffer(dlUrl, true, {
-                    Referer: 'https://www.youtube.com/',
-                    Origin: 'https://www.youtube.com'
-                });
-                return {
-                    buffer,
-                    title: info.basic_info?.title || 'YouTube Media',
-                    thumbnail: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`
-                };
-            }
-        } catch (e) {
-            innertubeClient = null;
-            errs.push(`${client}: ${e.message}`);
+    const attempts = clients.map(async (client) => {
+        const info = await yt.getBasicInfo(videoId, { client });
+        const status = info.playability_status?.status;
+        if (status && status !== 'OK') {
+            throw new Error(`${client} ${status}`);
         }
-    }
-    throw new Error(errs.join('; '));
+        const stream = await yt.download(videoId, {
+            type: isAudio ? 'audio' : 'video+audio',
+            quality: 'best',
+            format: 'any',
+            client
+        });
+        const chunks = [];
+        let total = 0;
+        for await (const chunk of stream) {
+            total += chunk.length;
+            if (total > MAX_BYTES) throw new Error('File exceeds MAX_DL_MB');
+            chunks.push(chunk);
+        }
+        const buffer = Buffer.concat(chunks);
+        if (buffer.length < 4096) throw new Error(`${client} empty stream`);
+        return {
+            buffer,
+            title: info.basic_info?.title || 'YouTube Media',
+            thumbnail: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`
+        };
+    });
+
+    return firstSuccess(attempts);
 }
 
-// Single extraction wave
+// Single extraction wave: races ALL fast engines simultaneously so the quickest wins immediately
 async function runYouTubeWave(canonicalUrl, videoId, isAudio, waveNum) {
-    const errors = [];
-
-    // Wave 1 races OceanSaver + Proxy APIs + Cobalt simultaneously for fastest hit
     try {
         return await firstSuccess([
-            downloadViaOceanSaver(canonicalUrl, isAudio),
+            downloadViaInnertubeFast(videoId, isAudio, waveNum > 1),
             downloadViaPublicApis(canonicalUrl, isAudio),
-            downloadViaCobalt(canonicalUrl, isAudio)
+            downloadViaCobalt(canonicalUrl, isAudio),
+            downloadViaOceanSaver(canonicalUrl, isAudio),
+            downloadViaInvidiousAndPiped(videoId, isAudio)
         ]);
-    } catch (e) {
-        errors.push(`wave${waveNum}-apis: ${e.message}`);
+    } catch (firstErr) {
+        // Fallback to installed npm packages if all fast engines failed
+        try {
+            return await downloadViaPackages(canonicalUrl, isAudio);
+        } catch (pkgErr) {
+            throw new Error(`${firstErr.message} | ${pkgErr.message}`);
+        }
     }
-
-    try { return await downloadViaPackages(canonicalUrl, isAudio); } catch (e) { errors.push(`pkgs: ${e.message}`); }
-    try { return await downloadViaInvidiousAndPiped(videoId, isAudio); } catch (e) { errors.push(`inv/piped: ${e.message}`); }
-    try { return await downloadViaInnertube(videoId, isAudio, waveNum > 1); } catch (e) { errors.push(`innertube: ${e.message}`); }
-
-    throw new Error(errors.join(' | '));
 }
 
-// Automatic 2-wave request resend engine
-async function downloadYouTubeMedia(ytUrl, isAudio) {
+// Automatic 2-wave request resend engine with RAM prefetch support
+async function downloadYouTubeMedia(ytUrl, isAudio, usePrefetch = true) {
     const videoId = extractVideoId(ytUrl);
     if (!videoId) throw new Error('Invalid YouTube URL');
     const canonicalUrl = `https://www.youtube.com/watch?v=${videoId}`;
+
+    // Reuse background pre-fetched audio if available
+    if (isAudio && usePrefetch) {
+        prunePrefetchCache();
+        const cached = PREFETCH_CACHE.get(videoId);
+        if (cached) {
+            try {
+                return await cached.promise;
+            } catch (_) {
+                PREFETCH_CACHE.delete(videoId);
+            }
+        }
+    }
 
     let lastErr;
     for (let wave = 1; wave <= 2; wave++) {
@@ -546,13 +525,29 @@ async function downloadYouTubeMedia(ytUrl, isAudio) {
             lastErr = e;
             if (wave < 2) {
                 innertubeClient = null;
-                await sleep(1500);
+                await sleep(800);
             }
         }
     }
 
     console.error('[YT DL FAILOVER]:', lastErr?.message);
     throw new Error('All YouTube providers failed right now. Reply `.resend` to the card to retry.');
+}
+
+// Kick off silent background download while user reads the .play card
+function warmAudioPrefetch(ytUrl) {
+    const videoId = extractVideoId(ytUrl);
+    if (!videoId) return;
+    prunePrefetchCache();
+    if (PREFETCH_CACHE.has(videoId)) return;
+
+    const promise = downloadYouTubeMedia(ytUrl, true, false);
+    promise.catch(() => {
+        if (PREFETCH_CACHE.get(videoId)?.promise === promise) {
+            PREFETCH_CACHE.delete(videoId);
+        }
+    });
+    PREFETCH_CACHE.set(videoId, { promise, ts: Date.now() });
 }
 
 async function deliverYouTube(sock, m, mode, meta) {
@@ -565,7 +560,7 @@ async function deliverYouTube(sock, m, mode, meta) {
 
     try {
         const [dl, thumb] = await Promise.all([
-            downloadYouTubeMedia(meta.url, isAudio),
+            downloadYouTubeMedia(meta.url, isAudio, true),
             fetchThumb(meta.thumbnail, sock)
         ]);
 
@@ -780,6 +775,9 @@ module.exports = {
                 react(sock, m, '🔎');
                 const meta = await searchYouTube(targetInput);
                 const thumb = await fetchThumb(meta.thumbnail, sock);
+
+                // Start pre-fetching audio immediately in background while card is displayed
+                if (cmd !== 'video') warmAudioPrefetch(meta.url);
 
                 try {
                     return await sendChoice(sock, m, {
