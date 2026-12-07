@@ -55,9 +55,9 @@
     "120363166152073979@newsletter": {
       "status": "messaged",
       "lastSignal": "message",
-      "lastActive": 1796482788988,
-      "lastOnline": 1796482788988,
-      "updatedAt": 1796482788988
+      "lastActive": 1796627084811,
+      "lastOnline": 1796627084811,
+      "updatedAt": 1796627084811
     },
     "2347066899296@s.whatsapp.net": {
       "status": "messaged",
@@ -90,9 +90,9 @@
     "120363164613744019@newsletter": {
       "status": "messaged",
       "lastSignal": "message",
-      "lastActive": 1796569349509,
-      "lastOnline": 1796569349509,
-      "updatedAt": 1796569349509
+      "lastActive": 1796626242307,
+      "lastOnline": 1796626242307,
+      "updatedAt": 1796626242307
     },
     "2347063591604@s.whatsapp.net": {
       "status": "messaged",
@@ -173,11 +173,11 @@
       "updatedAt": 1796367347379
     },
     "2349015074106@s.whatsapp.net": {
-      "status": "available",
-      "lastSignal": "presence",
-      "lastActive": 1796537879135,
-      "lastOnline": 1796537879135,
-      "updatedAt": 1796537879135
+      "status": "messaged",
+      "lastSignal": "group_msg",
+      "lastActive": 1796593965872,
+      "lastOnline": 1796593965872,
+      "updatedAt": 1796593965872
     },
     "2347037815275@s.whatsapp.net": {
       "status": "messaged",
@@ -217,9 +217,9 @@
     "124360945852544@lid": {
       "status": "messaged",
       "lastSignal": "read_receipt",
-      "lastActive": 1796565233639,
-      "lastOnline": 1796565233639,
-      "updatedAt": 1796565233639
+      "lastActive": 1796607621399,
+      "lastOnline": 1796607621399,
+      "updatedAt": 1796607621399
     },
     "2349044791010@s.whatsapp.net": {
       "status": "messaged",
@@ -245,9 +245,9 @@
     "181007370207467@lid": {
       "status": "messaged",
       "lastSignal": "read_receipt",
-      "lastActive": 1796568575577,
-      "lastOnline": 1796568575577,
-      "updatedAt": 1796568575577
+      "lastActive": 1796626324226,
+      "lastOnline": 1796626324226,
+      "updatedAt": 1796626324226
     },
     "2349167437009@s.whatsapp.net": {
       "status": "messaged",
@@ -259,16 +259,16 @@
     "120363417843694687@newsletter": {
       "status": "messaged",
       "lastSignal": "message",
-      "lastActive": 1796568587828,
-      "lastOnline": 1796568587828,
-      "updatedAt": 1796568587828
+      "lastActive": 1796625832678,
+      "lastOnline": 1796625832678,
+      "updatedAt": 1796625832678
     },
     "120363425554841316@newsletter": {
       "status": "messaged",
       "lastSignal": "message",
-      "lastActive": 1796567514002,
-      "lastOnline": 1796567514002,
-      "updatedAt": 1796567514002
+      "lastActive": 1796615198865,
+      "lastOnline": 1796615198865,
+      "updatedAt": 1796615198865
     },
     "138217030471699@lid": {
       "status": "messaged",
@@ -287,9 +287,9 @@
     "2349075925435@s.whatsapp.net": {
       "status": "messaged",
       "lastSignal": "message",
-      "lastActive": 1796569047049,
-      "lastOnline": 1796569047049,
-      "updatedAt": 1796569047049
+      "lastActive": 1796627397659,
+      "lastOnline": 1796627397659,
+      "updatedAt": 1796627397659
     },
     "28497644908798@lid": {
       "status": "messaged",
@@ -343,9 +343,9 @@
     "120363160196658452@newsletter": {
       "status": "messaged",
       "lastSignal": "message",
-      "lastActive": 1796512974663,
-      "lastOnline": 1796512974663,
-      "updatedAt": 1796512974663
+      "lastActive": 1796602224575,
+      "lastOnline": 1796602224575,
+      "updatedAt": 1796602224575
     },
     "154301699764348@lid": {
       "status": "messaged",
@@ -406,9 +406,9 @@
     "252969933082802@lid": {
       "status": "messaged",
       "lastSignal": "status_post",
-      "lastActive": 1796558477671,
-      "lastOnline": 1796558477671,
-      "updatedAt": 1796558477671
+      "lastActive": 1796595736758,
+      "lastOnline": 1796595736758,
+      "updatedAt": 1796595736758
     },
     "120363197743823538@newsletter": {
       "status": "messaged",
@@ -448,9 +448,9 @@
     "2347017303238@s.whatsapp.net": {
       "status": "messaged",
       "lastSignal": "group_msg",
-      "lastActive": 1796478128605,
-      "lastOnline": 1796478128605,
-      "updatedAt": 1796478128605
+      "lastActive": 1796620400787,
+      "lastOnline": 1796620400787,
+      "updatedAt": 1796620400787
     },
     "2349029354515@s.whatsapp.net": {
       "status": "messaged",
@@ -630,9 +630,9 @@
     "120363203222038978@newsletter": {
       "status": "messaged",
       "lastSignal": "message",
-      "lastActive": 1796530645222,
-      "lastOnline": 1796530645222,
-      "updatedAt": 1796530645222
+      "lastActive": 1796613445009,
+      "lastOnline": 1796613445009,
+      "updatedAt": 1796613445009
     },
     "2349044113256@s.whatsapp.net": {
       "status": "available",
@@ -784,30 +784,30 @@
     "120363169893920386@newsletter": {
       "status": "messaged",
       "lastSignal": "message",
-      "lastActive": 1796552276503,
-      "lastOnline": 1796552276503,
-      "updatedAt": 1796552276503
+      "lastActive": 1796623509569,
+      "lastOnline": 1796623509569,
+      "updatedAt": 1796623509569
     },
     "120363169611851749@newsletter": {
       "status": "messaged",
       "lastSignal": "message",
-      "lastActive": 1796552286663,
-      "lastOnline": 1796552286663,
-      "updatedAt": 1796552286663
+      "lastActive": 1796623503658,
+      "lastOnline": 1796623503658,
+      "updatedAt": 1796623503658
     },
     "120363176954736566@newsletter": {
       "status": "messaged",
       "lastSignal": "message",
-      "lastActive": 1796558773473,
-      "lastOnline": 1796558773473,
-      "updatedAt": 1796558773473
+      "lastActive": 1796625670556,
+      "lastOnline": 1796625670556,
+      "updatedAt": 1796625670556
     },
     "120363398738507058@newsletter": {
       "status": "messaged",
       "lastSignal": "message",
-      "lastActive": 1796566321999,
-      "lastOnline": 1796566321999,
-      "updatedAt": 1796566321999
+      "lastActive": 1796605436339,
+      "lastOnline": 1796605436339,
+      "updatedAt": 1796605436339
     },
     "123377918414849@lid": {
       "status": "messaged",
@@ -826,9 +826,9 @@
     "120363344568809272@newsletter": {
       "status": "messaged",
       "lastSignal": "message",
-      "lastActive": 1796567765530,
-      "lastOnline": 1796567765530,
-      "updatedAt": 1796567765530
+      "lastActive": 1796625738306,
+      "lastOnline": 1796625738306,
+      "updatedAt": 1796625738306
     },
     "2349165398415@s.whatsapp.net": {
       "status": "messaged",
@@ -868,9 +868,9 @@
     "2349122189620@s.whatsapp.net": {
       "status": "messaged",
       "lastSignal": "group_msg",
-      "lastActive": 1796562169331,
-      "lastOnline": 1796562169331,
-      "updatedAt": 1796562169331
+      "lastActive": 1796627244430,
+      "lastOnline": 1796627244430,
+      "updatedAt": 1796627244430
     },
     "2348145869516@s.whatsapp.net": {
       "status": "messaged",
@@ -938,13 +938,13 @@
     "90160406495347@lid": {
       "status": "messaged",
       "lastSignal": "read_receipt",
-      "lastActive": 1796565661456,
-      "lastOnline": 1796565661456,
-      "updatedAt": 1796565661456
+      "lastActive": 1796622174246,
+      "lastOnline": 1796622174246,
+      "updatedAt": 1796622174246
     },
     "256534168731796": {
-      "lastDelivered": 1796371193358,
-      "updatedAt": 1796371193358
+      "lastDelivered": 1796581701483,
+      "updatedAt": 1796581701483
     },
     "2347047161910@s.whatsapp.net": {
       "status": "messaged",
@@ -970,9 +970,9 @@
     "120363181962304642@newsletter": {
       "status": "messaged",
       "lastSignal": "message",
-      "lastActive": 1796560597057,
-      "lastOnline": 1796560597057,
-      "updatedAt": 1796560597057
+      "lastActive": 1796588791284,
+      "lastOnline": 1796588791284,
+      "updatedAt": 1796588791284
     },
     "2349151484211@s.whatsapp.net": {
       "status": "messaged",
@@ -1065,9 +1065,9 @@
     "201730620960867@lid": {
       "status": "messaged",
       "lastSignal": "status_post",
-      "lastActive": 1796511043050,
-      "lastOnline": 1796511043050,
-      "updatedAt": 1796511043050
+      "lastActive": 1796575418934,
+      "lastOnline": 1796575418934,
+      "updatedAt": 1796575418934
     },
     "256706621759518@lid": {
       "status": "messaged",
@@ -1150,9 +1150,9 @@
     "120363398681287064@newsletter": {
       "status": "messaged",
       "lastSignal": "message",
-      "lastActive": 1796563911394,
-      "lastOnline": 1796563911394,
-      "updatedAt": 1796563911394
+      "lastActive": 1796625946410,
+      "lastOnline": 1796625946410,
+      "updatedAt": 1796625946410
     },
     "2348021380001@s.whatsapp.net": {
       "status": "messaged",
@@ -1185,9 +1185,9 @@
     "4647540519136@lid": {
       "status": "messaged",
       "lastSignal": "read_receipt",
-      "lastActive": 1796567875258,
-      "lastOnline": 1796567875258,
-      "updatedAt": 1796567875258
+      "lastActive": 1796611595782,
+      "lastOnline": 1796611595782,
+      "updatedAt": 1796611595782
     },
     "254110761335@s.whatsapp.net": {
       "status": "messaged",
@@ -1227,9 +1227,9 @@
     "120363162609838112@newsletter": {
       "status": "messaged",
       "lastSignal": "message",
-      "lastActive": 1796564982306,
-      "lastOnline": 1796564982306,
-      "updatedAt": 1796564982306
+      "lastActive": 1796624380957,
+      "lastOnline": 1796624380957,
+      "updatedAt": 1796624380957
     },
     "2348084563196@s.whatsapp.net": {
       "status": "messaged",
@@ -1312,9 +1312,9 @@
     "120363170932622994@newsletter": {
       "status": "messaged",
       "lastSignal": "message",
-      "lastActive": 1796566919024,
-      "lastOnline": 1796566919024,
-      "updatedAt": 1796566919024
+      "lastActive": 1796626933488,
+      "lastOnline": 1796626933488,
+      "updatedAt": 1796626933488
     },
     "139823281082584@lid": {
       "status": "messaged",
@@ -1492,9 +1492,9 @@
     "120363160757210405@newsletter": {
       "status": "messaged",
       "lastSignal": "message",
-      "lastActive": 1796567579355,
-      "lastOnline": 1796567579355,
-      "updatedAt": 1796567579355
+      "lastActive": 1796583955299,
+      "lastOnline": 1796583955299,
+      "updatedAt": 1796583955299
     },
     "39218034249932@lid": {
       "status": "messaged",
@@ -1531,9 +1531,9 @@
     "120363293578852320@newsletter": {
       "status": "messaged",
       "lastSignal": "message",
-      "lastActive": 1796550999137,
-      "lastOnline": 1796550999137,
-      "updatedAt": 1796550999137
+      "lastActive": 1796625435504,
+      "lastOnline": 1796625435504,
+      "updatedAt": 1796625435504
     },
     "98548091727939@lid": {
       "status": "messaged",
@@ -1686,9 +1686,9 @@
     "120363308893434422@newsletter": {
       "status": "messaged",
       "lastSignal": "message",
-      "lastActive": 1796568893551,
-      "lastOnline": 1796568893551,
-      "updatedAt": 1796568893551
+      "lastActive": 1796625361278,
+      "lastOnline": 1796625361278,
+      "updatedAt": 1796625361278
     },
     "2348125762830@s.whatsapp.net": {
       "status": "messaged",
@@ -1764,9 +1764,9 @@
     "2348152953629@s.whatsapp.net": {
       "status": "messaged",
       "lastSignal": "group_msg",
-      "lastActive": 1796561577054,
-      "lastOnline": 1796561577054,
-      "updatedAt": 1796561577054
+      "lastActive": 1796597312242,
+      "lastOnline": 1796597312242,
+      "updatedAt": 1796597312242
     },
     "120363203534383492@newsletter": {
       "status": "messaged",
@@ -1824,9 +1824,9 @@
     "120363320554697330@newsletter": {
       "status": "messaged",
       "lastSignal": "message",
-      "lastActive": 1796404125348,
-      "lastOnline": 1796404125348,
-      "updatedAt": 1796404125348
+      "lastActive": 1796622997358,
+      "lastOnline": 1796622997358,
+      "updatedAt": 1796622997358
     },
     "180397837185151@lid": {
       "status": "messaged",
@@ -1838,16 +1838,16 @@
     "256781333198@s.whatsapp.net": {
       "status": "messaged",
       "lastSignal": "group_msg",
-      "lastActive": 1796396963321,
-      "lastOnline": 1796396963321,
-      "updatedAt": 1796396963321
+      "lastActive": 1796595430953,
+      "lastOnline": 1796595430953,
+      "updatedAt": 1796595430953
     },
     "120363400305125384@newsletter": {
       "status": "messaged",
       "lastSignal": "message",
-      "lastActive": 1796381519517,
-      "lastOnline": 1796381519517,
-      "updatedAt": 1796381519517
+      "lastActive": 1796584199797,
+      "lastOnline": 1796584199797,
+      "updatedAt": 1796584199797
     },
     "5854728327242@lid": {
       "status": "available",
@@ -1929,9 +1929,9 @@
     "120363159552753674@newsletter": {
       "status": "messaged",
       "lastSignal": "message",
-      "lastActive": 1796565480563,
-      "lastOnline": 1796565480563,
-      "updatedAt": 1796565480563
+      "lastActive": 1796577203396,
+      "lastOnline": 1796577203396,
+      "updatedAt": 1796577203396
     },
     "120363213640889846@newsletter": {
       "status": "messaged",
@@ -1943,9 +1943,9 @@
     "120363416749347448@newsletter": {
       "status": "messaged",
       "lastSignal": "message",
-      "lastActive": 1796566579362,
-      "lastOnline": 1796566579362,
-      "updatedAt": 1796566579362
+      "lastActive": 1796624638544,
+      "lastOnline": 1796624638544,
+      "updatedAt": 1796624638544
     },
     "230781477748827@lid": {
       "status": "messaged",
@@ -2013,25 +2013,25 @@
     "3921590407309@lid": {
       "status": "messaged",
       "lastSignal": "read_receipt",
-      "lastActive": 1796506870904,
-      "lastOnline": 1796506870904,
-      "updatedAt": 1796506870904
+      "lastActive": 1796606374341,
+      "lastOnline": 1796606374341,
+      "updatedAt": 1796606374341
     },
     "123210314039324@lid": {
       "lastDelivered": 1796568678361,
       "updatedAt": 1796568678361
     },
     "137971831435456@lid": {
-      "lastDelivered": 1796547743848,
-      "updatedAt": 1796547743848,
+      "lastDelivered": 1796572950468,
+      "updatedAt": 1796572950468,
       "status": "messaged",
       "lastSignal": "read_receipt",
       "lastActive": 1796467907769,
       "lastOnline": 1796467907769
     },
     "267242025554002@lid": {
-      "lastDelivered": 1796538254413,
-      "updatedAt": 1796538254413
+      "lastDelivered": 1796574396897,
+      "updatedAt": 1796574396897
     },
     "197826780880988@lid": {
       "status": "messaged",
@@ -2084,8 +2084,8 @@
       "updatedAt": 1796494701285
     },
     "2349076087791@s.whatsapp.net": {
-      "lastDelivered": 1796564537063,
-      "updatedAt": 1796564537063,
+      "lastDelivered": 1796572006782,
+      "updatedAt": 1796572006782,
       "status": "messaged",
       "lastSignal": "read_receipt",
       "lastActive": 1796564201102,
@@ -2108,30 +2108,30 @@
     "20302679556302@lid": {
       "status": "messaged",
       "lastSignal": "status_post",
-      "lastActive": 1796544756997,
-      "lastOnline": 1796544756997,
-      "updatedAt": 1796544756997
+      "lastActive": 1796586363944,
+      "lastOnline": 1796586363944,
+      "updatedAt": 1796586363944
     },
     "139509312315489@lid": {
       "status": "messaged",
       "lastSignal": "status_post",
-      "lastActive": 1796545000624,
-      "lastOnline": 1796545000624,
-      "updatedAt": 1796545000624
+      "lastActive": 1796586363286,
+      "lastOnline": 1796586363286,
+      "updatedAt": 1796586363286
     },
     "79633475215482@lid": {
       "status": "messaged",
       "lastSignal": "status_post",
-      "lastActive": 1796544758037,
-      "lastOnline": 1796544758037,
-      "updatedAt": 1796544758037
+      "lastActive": 1796586363550,
+      "lastOnline": 1796586363550,
+      "updatedAt": 1796586363550
     },
     "81286651715763": {
       "status": "messaged",
       "lastSignal": "read_receipt",
-      "lastActive": 1796510786822,
-      "lastOnline": 1796510786822,
-      "updatedAt": 1796510786822
+      "lastActive": 1796586965576,
+      "lastOnline": 1796586965576,
+      "updatedAt": 1796586965576
     },
     "165162984190112@lid": {
       "status": "messaged",
@@ -2143,16 +2143,16 @@
     "151831925801212@lid": {
       "status": "messaged",
       "lastSignal": "status_post",
-      "lastActive": 1796544757979,
-      "lastOnline": 1796544757979,
-      "updatedAt": 1796544757979
+      "lastActive": 1796586363579,
+      "lastOnline": 1796586363579,
+      "updatedAt": 1796586363579
     },
     "5686956130420@lid": {
       "status": "messaged",
       "lastSignal": "status_post",
-      "lastActive": 1796545000915,
-      "lastOnline": 1796545000915,
-      "updatedAt": 1796545000915
+      "lastActive": 1796586363755,
+      "lastOnline": 1796586363755,
+      "updatedAt": 1796586363755
     },
     "91740585377797@lid": {
       "status": "messaged",
@@ -2221,9 +2221,9 @@
     "235450224611516@lid": {
       "status": "messaged",
       "lastSignal": "read_receipt",
-      "lastActive": 1796473613128,
-      "lastOnline": 1796473613128,
-      "updatedAt": 1796473613128
+      "lastActive": 1796621712304,
+      "lastOnline": 1796621712304,
+      "updatedAt": 1796621712304
     },
     "92634223759459@lid": {
       "lastDelivered": 1796387320556,
@@ -2257,9 +2257,9 @@
     "235038310412405@lid": {
       "status": "messaged",
       "lastSignal": "status_post",
-      "lastActive": 1796471978393,
-      "lastOnline": 1796471978393,
-      "updatedAt": 1796471978393
+      "lastActive": 1796587940996,
+      "lastOnline": 1796587940996,
+      "updatedAt": 1796587940996
     },
     "196177681231903@lid": {
       "lastDelivered": 1796389447074,
@@ -2278,17 +2278,17 @@
     },
     "2349167987206@s.whatsapp.net": {
       "status": "messaged",
-      "lastSignal": "message",
-      "lastActive": 1796398470642,
-      "lastOnline": 1796398470642,
-      "updatedAt": 1796398470642
+      "lastSignal": "status_post",
+      "lastActive": 1796586362966,
+      "lastOnline": 1796586362966,
+      "updatedAt": 1796586362966
     },
     "273748481544206@lid": {
       "status": "messaged",
       "lastSignal": "read_receipt",
-      "lastActive": 1796390113740,
-      "lastOnline": 1796390113740,
-      "updatedAt": 1796390113740
+      "lastActive": 1796578273978,
+      "lastOnline": 1796578273978,
+      "updatedAt": 1796578273978
     },
     "23549926449221@lid": {
       "lastDelivered": 1796568570145,
@@ -2353,13 +2353,13 @@
     "251985899077663@lid": {
       "status": "messaged",
       "lastSignal": "read_receipt",
-      "lastActive": 1796561614585,
-      "lastOnline": 1796561614585,
-      "updatedAt": 1796561614585
+      "lastActive": 1796586688345,
+      "lastOnline": 1796586688345,
+      "updatedAt": 1796586688345
     },
     "228905097158695@lid": {
-      "lastDelivered": 1796555929861,
-      "updatedAt": 1796555929861,
+      "lastDelivered": 1796572588613,
+      "updatedAt": 1796572588613,
       "status": "messaged",
       "lastSignal": "read_receipt",
       "lastActive": 1796464552619,
@@ -2465,13 +2465,6 @@
       "lastOnline": 1796396101655,
       "updatedAt": 1796396101655
     },
-    "86402427556091@lid": {
-      "status": "messaged",
-      "lastSignal": "read_receipt",
-      "lastActive": 1796527952862,
-      "lastOnline": 1796527952862,
-      "updatedAt": 1796527952862
-    },
     "447886895138@s.whatsapp.net": {
       "status": "messaged",
       "lastSignal": "message",
@@ -2482,9 +2475,9 @@
     "120363159356548761@newsletter": {
       "status": "messaged",
       "lastSignal": "message",
-      "lastActive": 1796507945700,
-      "lastOnline": 1796507945700,
-      "updatedAt": 1796507945700
+      "lastActive": 1796581881218,
+      "lastOnline": 1796581881218,
+      "updatedAt": 1796581881218
     },
     "154808287801468@lid": {
       "status": "messaged",
@@ -2686,9 +2679,9 @@
     "63348720812200@lid": {
       "status": "messaged",
       "lastSignal": "read_receipt",
-      "lastActive": 1796559944448,
-      "lastOnline": 1796559944448,
-      "updatedAt": 1796559944448
+      "lastActive": 1796587589420,
+      "lastOnline": 1796587589420,
+      "updatedAt": 1796587589420
     },
     "81351529218256@lid": {
       "status": "available",
@@ -2721,9 +2714,9 @@
     "263786544292@s.whatsapp.net": {
       "status": "messaged",
       "lastSignal": "group_msg",
-      "lastActive": 1796532842683,
-      "lastOnline": 1796532842683,
-      "updatedAt": 1796532842683
+      "lastActive": 1796614999662,
+      "lastOnline": 1796614999662,
+      "updatedAt": 1796614999662
     },
     "91740585377797": {
       "status": "messaged",
@@ -2816,16 +2809,16 @@
     "120363419613454636@newsletter": {
       "status": "messaged",
       "lastSignal": "message",
-      "lastActive": 1796567961515,
-      "lastOnline": 1796567961515,
-      "updatedAt": 1796567961515
+      "lastActive": 1796625944804,
+      "lastOnline": 1796625944804,
+      "updatedAt": 1796625944804
     },
     "120363420138621838@newsletter": {
       "status": "messaged",
       "lastSignal": "message",
-      "lastActive": 1796563911386,
-      "lastOnline": 1796563911386,
-      "updatedAt": 1796563911386
+      "lastActive": 1796625944371,
+      "lastOnline": 1796625944371,
+      "updatedAt": 1796625944371
     },
     "2349043350079@s.whatsapp.net": {
       "status": "messaged",
@@ -3013,9 +3006,9 @@
     "2347016034244@s.whatsapp.net": {
       "status": "messaged",
       "lastSignal": "message",
-      "lastActive": 1796569410277,
-      "lastOnline": 1796569410277,
-      "updatedAt": 1796569410277
+      "lastActive": 1796572332321,
+      "lastOnline": 1796572332321,
+      "updatedAt": 1796572332321
     },
     "2349087861890@s.whatsapp.net": {
       "status": "messaged",
@@ -3030,13 +3023,6 @@
       "lastActive": 1796407138620,
       "lastOnline": 1796407138620,
       "updatedAt": 1796407138620
-    },
-    "129802937843889@lid": {
-      "status": "messaged",
-      "lastSignal": "read_receipt",
-      "lastActive": 1796522005520,
-      "lastOnline": 1796522005520,
-      "updatedAt": 1796522005520
     },
     "216797299101857@lid": {
       "status": "available",
@@ -3134,9 +3120,9 @@
     "120363300467349802@newsletter": {
       "status": "messaged",
       "lastSignal": "message",
-      "lastActive": 1796564365305,
-      "lastOnline": 1796564365305,
-      "updatedAt": 1796564365305
+      "lastActive": 1796582707741,
+      "lastOnline": 1796582707741,
+      "updatedAt": 1796582707741
     },
     "128927133622508@lid": {
       "status": "messaged",
@@ -3186,14 +3172,6 @@
       "lastActive": 1796409710405,
       "lastOnline": 1796409710405,
       "updatedAt": 1796409710405
-    },
-    "43036260192272@lid": {
-      "lastDelivered": 1796409752942,
-      "updatedAt": 1796410553760,
-      "status": "messaged",
-      "lastSignal": "read_receipt",
-      "lastActive": 1796410553760,
-      "lastOnline": 1796410553760
     },
     "190658564325568@lid": {
       "status": "available",
@@ -3325,10 +3303,10 @@
     },
     "99304358326298@lid": {
       "status": "messaged",
-      "lastSignal": "read_receipt",
-      "lastActive": 1796411950196,
-      "lastOnline": 1796411950196,
-      "updatedAt": 1796411950196
+      "lastSignal": "group_msg",
+      "lastActive": 1796587292244,
+      "lastOnline": 1796587292244,
+      "updatedAt": 1796587292244
     },
     "2348106186931@s.whatsapp.net": {
       "status": "messaged",
@@ -3422,9 +3400,9 @@
     "2347036931810@s.whatsapp.net": {
       "status": "messaged",
       "lastSignal": "group_msg",
-      "lastActive": 1796489939881,
-      "lastOnline": 1796489939881,
-      "updatedAt": 1796489939881
+      "lastActive": 1796572341107,
+      "lastOnline": 1796572341107,
+      "updatedAt": 1796572341107
     },
     "113495316131924@lid": {
       "status": "messaged",
@@ -3476,8 +3454,12 @@
       "updatedAt": 1796415177316
     },
     "50848772190320@lid": {
-      "lastDelivered": 1796497123478,
-      "updatedAt": 1796497123478
+      "lastDelivered": 1796569648084,
+      "updatedAt": 1796594150752,
+      "status": "messaged",
+      "lastSignal": "read_receipt",
+      "lastActive": 1796594150752,
+      "lastOnline": 1796594150752
     },
     "2349071123697@s.whatsapp.net": {
       "status": "messaged",
@@ -3595,13 +3577,6 @@
       "lastOnline": 1796418918628,
       "updatedAt": 1796418918628
     },
-    "97152730669153@lid": {
-      "status": "messaged",
-      "lastSignal": "read_receipt",
-      "lastActive": 1796545141831,
-      "lastOnline": 1796545141831,
-      "updatedAt": 1796545141831
-    },
     "73122304782487@lid": {
       "status": "messaged",
       "lastSignal": "read_receipt",
@@ -3647,9 +3622,9 @@
     "2349016850229@s.whatsapp.net": {
       "status": "messaged",
       "lastSignal": "message",
-      "lastActive": 1796568151542,
-      "lastOnline": 1796568151542,
-      "updatedAt": 1796568151542
+      "lastActive": 1796624214173,
+      "lastOnline": 1796624214173,
+      "updatedAt": 1796624214173
     },
     "2348089956352@s.whatsapp.net": {
       "status": "messaged",
@@ -3836,9 +3811,9 @@
     "124344135094448@lid": {
       "status": "messaged",
       "lastSignal": "status_post",
-      "lastActive": 1796554694707,
-      "lastOnline": 1796554694707,
-      "updatedAt": 1796554694707
+      "lastActive": 1796596845135,
+      "lastOnline": 1796596845135,
+      "updatedAt": 1796596845135
     },
     "2349115191986@s.whatsapp.net": {
       "lastDelivered": 1796371215729,
@@ -3886,9 +3861,9 @@
     "235927301546237@lid": {
       "status": "messaged",
       "lastSignal": "read_receipt",
-      "lastActive": 1796557174901,
-      "lastOnline": 1796557174901,
-      "updatedAt": 1796557174901
+      "lastActive": 1796587289510,
+      "lastOnline": 1796587289510,
+      "updatedAt": 1796587289510
     },
     "74875003740330@lid": {
       "status": "messaged",
@@ -3907,9 +3882,9 @@
     "120363351424590490@newsletter": {
       "status": "messaged",
       "lastSignal": "message",
-      "lastActive": 1796562065126,
-      "lastOnline": 1796562065126,
-      "updatedAt": 1796562065126
+      "lastActive": 1796622329630,
+      "lastOnline": 1796622329630,
+      "updatedAt": 1796622329630
     },
     "109667694973183@lid": {
       "status": "messaged",
@@ -3928,9 +3903,9 @@
     "120363336009581155@newsletter": {
       "status": "messaged",
       "lastSignal": "message",
-      "lastActive": 1796552617179,
-      "lastOnline": 1796552617179,
-      "updatedAt": 1796552617179
+      "lastActive": 1796605249586,
+      "lastOnline": 1796605249586,
+      "updatedAt": 1796605249586
     },
     "46149725585462@lid": {
       "status": "messaged",
@@ -4205,9 +4180,9 @@
     "120363319530679482@newsletter": {
       "status": "messaged",
       "lastSignal": "message",
-      "lastActive": 1796557563786,
-      "lastOnline": 1796557563786,
-      "updatedAt": 1796557563786
+      "lastActive": 1796589343073,
+      "lastOnline": 1796589343073,
+      "updatedAt": 1796589343073
     },
     "2348082150158@s.whatsapp.net": {
       "status": "messaged",
@@ -4289,9 +4264,9 @@
     "265990949666@s.whatsapp.net": {
       "status": "messaged",
       "lastSignal": "group_msg",
-      "lastActive": 1796558712654,
-      "lastOnline": 1796558712654,
-      "updatedAt": 1796558712654
+      "lastActive": 1796621134723,
+      "lastOnline": 1796621134723,
+      "updatedAt": 1796621134723
     },
     "2070946029620@lid": {
       "status": "messaged",
@@ -4352,9 +4327,9 @@
     "10926765920380@lid": {
       "status": "messaged",
       "lastSignal": "status_post",
-      "lastActive": 1796555696004,
-      "lastOnline": 1796555696004,
-      "updatedAt": 1796555696004
+      "lastActive": 1796626300006,
+      "lastOnline": 1796626300006,
+      "updatedAt": 1796626300006
     },
     "2348026370386@s.whatsapp.net": {
       "status": "messaged",
@@ -4399,12 +4374,16 @@
       "updatedAt": 1796464277886
     },
     "108955435049141@lid": {
-      "lastDelivered": 1796546487204,
-      "updatedAt": 1796546487204
+      "lastDelivered": 1796571665665,
+      "updatedAt": 1796571665665,
+      "status": "messaged",
+      "lastSignal": "read_receipt",
+      "lastActive": 1796571659120,
+      "lastOnline": 1796571659120
     },
     "94764712116373@lid": {
-      "lastDelivered": 1796568556953,
-      "updatedAt": 1796568556953,
+      "lastDelivered": 1796572078085,
+      "updatedAt": 1796572078085,
       "status": "messaged",
       "lastSignal": "read_receipt",
       "lastActive": 1796564380220,
@@ -4473,9 +4452,9 @@
     "120363404520885923@newsletter": {
       "status": "messaged",
       "lastSignal": "message",
-      "lastActive": 1796540674511,
-      "lastOnline": 1796540674511,
-      "updatedAt": 1796540674511
+      "lastActive": 1796589845173,
+      "lastOnline": 1796589845173,
+      "updatedAt": 1796589845173
     },
     "7160129933391@lid": {
       "status": "messaged",
@@ -4522,13 +4501,13 @@
     "120363241130040903@newsletter": {
       "status": "messaged",
       "lastSignal": "message",
-      "lastActive": 1796468622473,
-      "lastOnline": 1796468622473,
-      "updatedAt": 1796468622473
+      "lastActive": 1796599864384,
+      "lastOnline": 1796599864384,
+      "updatedAt": 1796599864384
     },
     "226980683325618@lid": {
-      "lastDelivered": 1796547670370,
-      "updatedAt": 1796547670370
+      "lastDelivered": 1796574863399,
+      "updatedAt": 1796574863399
     },
     "164605225631762@lid": {
       "status": "messaged",
@@ -4742,9 +4721,9 @@
     "107761400565915@lid": {
       "status": "messaged",
       "lastSignal": "status_post",
-      "lastActive": 1796511502825,
-      "lastOnline": 1796511502825,
-      "updatedAt": 1796511502825
+      "lastActive": 1796590090009,
+      "lastOnline": 1796590090009,
+      "updatedAt": 1796590090009
     },
     "218920601542@s.whatsapp.net": {
       "status": "messaged",
@@ -4770,9 +4749,9 @@
     "134939852959820@lid": {
       "status": "messaged",
       "lastSignal": "read_receipt",
-      "lastActive": 1796483500337,
-      "lastOnline": 1796483500337,
-      "updatedAt": 1796483500337
+      "lastActive": 1796578560430,
+      "lastOnline": 1796578560430,
+      "updatedAt": 1796578560430
     },
     "25559568498758@lid": {
       "lastDelivered": 1796568579404,
@@ -4780,10 +4759,10 @@
     },
     "37736337666148@lid": {
       "status": "messaged",
-      "lastSignal": "read_receipt",
-      "lastActive": 1796483709362,
-      "lastOnline": 1796483709362,
-      "updatedAt": 1796483709362
+      "lastSignal": "group_msg",
+      "lastActive": 1796575239037,
+      "lastOnline": 1796575239037,
+      "updatedAt": 1796575239037
     },
     "2347085312912@s.whatsapp.net": {
       "status": "messaged",
@@ -4887,9 +4866,9 @@
     "2349169764200@s.whatsapp.net": {
       "status": "messaged",
       "lastSignal": "message",
-      "lastActive": 1796506370904,
-      "lastOnline": 1796506370904,
-      "updatedAt": 1796506370904
+      "lastActive": 1796591592696,
+      "lastOnline": 1796591592696,
+      "updatedAt": 1796591592696
     },
     "258033716342972@lid": {
       "status": "available",
@@ -4915,9 +4894,9 @@
     "2347037806313@s.whatsapp.net": {
       "status": "messaged",
       "lastSignal": "group_msg",
-      "lastActive": 1796508838993,
-      "lastOnline": 1796508838993,
-      "updatedAt": 1796508838993
+      "lastActive": 1796587685665,
+      "lastOnline": 1796587685665,
+      "updatedAt": 1796587685665
     },
     "227638081769488@lid": {
       "status": "messaged",
@@ -4964,9 +4943,9 @@
     "2347048984433@s.whatsapp.net": {
       "status": "messaged",
       "lastSignal": "status_post",
-      "lastActive": 1796562337729,
-      "lastOnline": 1796562337729,
-      "updatedAt": 1796562337729
+      "lastActive": 1796608230610,
+      "lastOnline": 1796608230610,
+      "updatedAt": 1796608230610
     },
     "50558452426@s.whatsapp.net": {
       "status": "available",
@@ -5048,9 +5027,9 @@
     "265888440837@s.whatsapp.net": {
       "status": "messaged",
       "lastSignal": "group_msg",
-      "lastActive": 1796539063331,
-      "lastOnline": 1796539063331,
-      "updatedAt": 1796539063331
+      "lastActive": 1796570135656,
+      "lastOnline": 1796570135656,
+      "updatedAt": 1796570135656
     },
     "2349041572575@s.whatsapp.net": {
       "status": "messaged",
@@ -5069,9 +5048,9 @@
     "120363404082008434@newsletter": {
       "status": "messaged",
       "lastSignal": "message",
-      "lastActive": 1796542246881,
-      "lastOnline": 1796542246881,
-      "updatedAt": 1796542246881
+      "lastActive": 1796575136765,
+      "lastOnline": 1796575136765,
+      "updatedAt": 1796575136765
     },
     "63497585070261@lid": {
       "status": "messaged",
@@ -5234,9 +5213,9 @@
     "254731209503@s.whatsapp.net": {
       "status": "messaged",
       "lastSignal": "read_receipt",
-      "lastActive": 1796552216700,
-      "lastOnline": 1796552216700,
-      "updatedAt": 1796552216700
+      "lastActive": 1796620965410,
+      "lastOnline": 1796620965410,
+      "updatedAt": 1796620965410
     },
     "1224871022625@lid": {
       "status": "messaged",
@@ -5248,9 +5227,9 @@
     "2347013003028@s.whatsapp.net": {
       "status": "messaged",
       "lastSignal": "group_msg",
-      "lastActive": 1796510407100,
-      "lastOnline": 1796510407100,
-      "updatedAt": 1796510407100
+      "lastActive": 1796621152184,
+      "lastOnline": 1796621152184,
+      "updatedAt": 1796621152184
     },
     "41369611587798@lid": {
       "status": "messaged",
@@ -5460,9 +5439,9 @@
     "135038704349352@lid": {
       "status": "messaged",
       "lastSignal": "read_receipt",
-      "lastActive": 1796529022450,
-      "lastOnline": 1796529022450,
-      "updatedAt": 1796529022450
+      "lastActive": 1796605983928,
+      "lastOnline": 1796605983928,
+      "updatedAt": 1796605983928
     },
     "94098891534554@lid": {
       "status": "messaged",
@@ -5575,8 +5554,12 @@
       "updatedAt": 1796538359439
     },
     "74655574528161@lid": {
-      "lastDelivered": 1796538379550,
-      "updatedAt": 1796538379550
+      "lastDelivered": 1796574599978,
+      "updatedAt": 1796574599978,
+      "status": "messaged",
+      "lastSignal": "read_receipt",
+      "lastActive": 1796574453519,
+      "lastOnline": 1796574453519
     },
     "264540574982335@lid": {
       "status": "messaged",
@@ -5595,9 +5578,9 @@
     "140888114262033@lid": {
       "status": "messaged",
       "lastSignal": "read_receipt",
-      "lastActive": 1796539528706,
-      "lastOnline": 1796539528706,
-      "updatedAt": 1796539528706
+      "lastActive": 1796582321341,
+      "lastOnline": 1796582321341,
+      "updatedAt": 1796582321341
     },
     "204913359470630@lid": {
       "status": "messaged",
@@ -5677,9 +5660,9 @@
     "264738093150287@lid": {
       "status": "messaged",
       "lastSignal": "read_receipt",
-      "lastActive": 1796545476967,
-      "lastOnline": 1796545476967,
-      "updatedAt": 1796545476967
+      "lastActive": 1796584683143,
+      "lastOnline": 1796584683143,
+      "updatedAt": 1796584683143
     },
     "140115187863652@lid": {
       "status": "messaged",
@@ -5746,10 +5729,10 @@
     },
     "2349031804979@s.whatsapp.net": {
       "status": "messaged",
-      "lastSignal": "message",
-      "lastActive": 1796549071271,
-      "lastOnline": 1796549071271,
-      "updatedAt": 1796549071271
+      "lastSignal": "read_receipt",
+      "lastActive": 1796582869610,
+      "lastOnline": 1796582869610,
+      "updatedAt": 1796582869610
     },
     "154206556168291@lid": {
       "status": "messaged",
@@ -5760,10 +5743,10 @@
     },
     "41468429353017@lid": {
       "status": "messaged",
-      "lastSignal": "status_post",
-      "lastActive": 1796549692509,
-      "lastOnline": 1796549692509,
-      "updatedAt": 1796549692509
+      "lastSignal": "read_receipt",
+      "lastActive": 1796623796756,
+      "lastOnline": 1796623796756,
+      "updatedAt": 1796623796756
     },
     "35545686224964@lid": {
       "status": "messaged",
@@ -5851,10 +5834,10 @@
     },
     "15355078553763@lid": {
       "status": "messaged",
-      "lastSignal": "read_receipt",
-      "lastActive": 1796557570590,
-      "lastOnline": 1796557570590,
-      "updatedAt": 1796557570590
+      "lastSignal": "group_msg",
+      "lastActive": 1796595393437,
+      "lastOnline": 1796595393437,
+      "updatedAt": 1796595393437
     },
     "2348116147035@s.whatsapp.net": {
       "status": "messaged",
@@ -6020,6 +6003,496 @@
     "7684266963035@lid": {
       "lastDelivered": 1796568318168,
       "updatedAt": 1796568318168
+    },
+    "17949305925774@lid": {
+      "status": "messaged",
+      "lastSignal": "read_receipt",
+      "lastActive": 1796569868194,
+      "lastOnline": 1796569868194,
+      "updatedAt": 1796569868194
+    },
+    "2348035561421@s.whatsapp.net": {
+      "status": "messaged",
+      "lastSignal": "read_receipt",
+      "lastActive": 1796587370106,
+      "lastOnline": 1796587370106,
+      "updatedAt": 1796587370106
+    },
+    "120363313305181359@newsletter": {
+      "status": "messaged",
+      "lastSignal": "message",
+      "lastActive": 1796573625609,
+      "lastOnline": 1796573625609,
+      "updatedAt": 1796573625609
+    },
+    "166886037839879@lid": {
+      "status": "messaged",
+      "lastSignal": "group_msg",
+      "lastActive": 1796570613951,
+      "lastOnline": 1796570613951,
+      "updatedAt": 1796570613951
+    },
+    "2349044036080@s.whatsapp.net": {
+      "status": "messaged",
+      "lastSignal": "group_msg",
+      "lastActive": 1796570838936,
+      "lastOnline": 1796570838936,
+      "updatedAt": 1796570838936
+    },
+    "179323977887756": {
+      "status": "messaged",
+      "lastSignal": "read_receipt",
+      "lastActive": 1796572218089,
+      "lastOnline": 1796572218089,
+      "updatedAt": 1796572218089
+    },
+    "93983246143501@lid": {
+      "status": "messaged",
+      "lastSignal": "read_receipt",
+      "lastActive": 1796572285671,
+      "lastOnline": 1796572285671,
+      "updatedAt": 1796572285671
+    },
+    "227504870707287@lid": {
+      "status": "messaged",
+      "lastSignal": "read_receipt",
+      "lastActive": 1796573353335,
+      "lastOnline": 1796573353335,
+      "updatedAt": 1796573353335
+    },
+    "233788340715742@lid": {
+      "status": "messaged",
+      "lastSignal": "read_receipt",
+      "lastActive": 1796573734771,
+      "lastOnline": 1796573734771,
+      "updatedAt": 1796573734771
+    },
+    "84422078554284@lid": {
+      "lastDelivered": 1796574393164,
+      "updatedAt": 1796574393164
+    },
+    "120363367299421766@newsletter": {
+      "status": "messaged",
+      "lastSignal": "message",
+      "lastActive": 1796576426122,
+      "lastOnline": 1796576426122,
+      "updatedAt": 1796576426122
+    },
+    "120363427291261495@newsletter": {
+      "status": "messaged",
+      "lastSignal": "message",
+      "lastActive": 1796576427139,
+      "lastOnline": 1796576427139,
+      "updatedAt": 1796576427139
+    },
+    "113086740623390@lid": {
+      "status": "messaged",
+      "lastSignal": "read_receipt",
+      "lastActive": 1796576991679,
+      "lastOnline": 1796576991679,
+      "updatedAt": 1796576991679
+    },
+    "154718194139289@lid": {
+      "status": "messaged",
+      "lastSignal": "group_msg",
+      "lastActive": 1796578223840,
+      "lastOnline": 1796578223840,
+      "updatedAt": 1796578223840
+    },
+    "2349031603508@s.whatsapp.net": {
+      "lastDelivered": 1796578512334,
+      "updatedAt": 1796578633652,
+      "status": "messaged",
+      "lastSignal": "group_msg",
+      "lastActive": 1796578633652,
+      "lastOnline": 1796578633652
+    },
+    "104402803277899@lid": {
+      "status": "messaged",
+      "lastSignal": "group_msg",
+      "lastActive": 1796578910793,
+      "lastOnline": 1796578910793,
+      "updatedAt": 1796578910793
+    },
+    "130571888001096@lid": {
+      "status": "messaged",
+      "lastSignal": "read_receipt",
+      "lastActive": 1796579117067,
+      "lastOnline": 1796579117067,
+      "updatedAt": 1796579117067
+    },
+    "215985718075415@lid": {
+      "status": "messaged",
+      "lastSignal": "read_receipt",
+      "lastActive": 1796579450492,
+      "lastOnline": 1796579450492,
+      "updatedAt": 1796579450492
+    },
+    "279138564845694@lid": {
+      "status": "messaged",
+      "lastSignal": "group_msg",
+      "lastActive": 1796580010587,
+      "lastOnline": 1796580010587,
+      "updatedAt": 1796580010587
+    },
+    "244418267373715@lid": {
+      "status": "messaged",
+      "lastSignal": "read_receipt",
+      "lastActive": 1796580303503,
+      "lastOnline": 1796580303503,
+      "updatedAt": 1796580303503
+    },
+    "172589183983762@lid": {
+      "status": "messaged",
+      "lastSignal": "group_msg",
+      "lastActive": 1796581072144,
+      "lastOnline": 1796581072144,
+      "updatedAt": 1796581072144
+    },
+    "9565512949768@lid": {
+      "status": "messaged",
+      "lastSignal": "read_receipt",
+      "lastActive": 1796582041721,
+      "lastOnline": 1796582041721,
+      "updatedAt": 1796582041721
+    },
+    "5686956130420": {
+      "status": "messaged",
+      "lastSignal": "read_receipt",
+      "lastActive": 1796582581694,
+      "lastOnline": 1796582581694,
+      "updatedAt": 1796582581694
+    },
+    "24868431118541": {
+      "status": "messaged",
+      "lastSignal": "read_receipt",
+      "lastActive": 1796587377125,
+      "lastOnline": 1796587377125,
+      "updatedAt": 1796587377125
+    },
+    "29335129952384@lid": {
+      "lastDelivered": 1796583190236,
+      "updatedAt": 1796583190236
+    },
+    "73585741791275@lid": {
+      "status": "messaged",
+      "lastSignal": "read_receipt",
+      "lastActive": 1796583229171,
+      "lastOnline": 1796583229171,
+      "updatedAt": 1796583229171
+    },
+    "81286651715763@lid": {
+      "status": "messaged",
+      "lastSignal": "read_receipt",
+      "lastActive": 1796583283846,
+      "lastOnline": 1796583283846,
+      "updatedAt": 1796583283846
+    },
+    "136820562092100@lid": {
+      "status": "messaged",
+      "lastSignal": "read_receipt",
+      "lastActive": 1796583936680,
+      "lastOnline": 1796583936680,
+      "updatedAt": 1796583936680
+    },
+    "68814251241674@lid": {
+      "status": "messaged",
+      "lastSignal": "read_receipt",
+      "lastActive": 1796584478870,
+      "lastOnline": 1796584478870,
+      "updatedAt": 1796584478870
+    },
+    "50831558766654@lid": {
+      "status": "messaged",
+      "lastSignal": "group_msg",
+      "lastActive": 1796585919761,
+      "lastOnline": 1796585919761,
+      "updatedAt": 1796585919761
+    },
+    "94283826749685@lid": {
+      "status": "messaged",
+      "lastSignal": "group_msg",
+      "lastActive": 1796585961560,
+      "lastOnline": 1796585961560,
+      "updatedAt": 1796585961560
+    },
+    "42959135363145@lid": {
+      "lastDelivered": 1796587249088,
+      "updatedAt": 1796594697594,
+      "status": "messaged",
+      "lastSignal": "group_msg",
+      "lastActive": 1796594697594,
+      "lastOnline": 1796594697594
+    },
+    "137430900449414@lid": {
+      "status": "messaged",
+      "lastSignal": "read_receipt",
+      "lastActive": 1796586093090,
+      "lastOnline": 1796586093090,
+      "updatedAt": 1796586093090
+    },
+    "2349066487509@s.whatsapp.net": {
+      "status": "messaged",
+      "lastSignal": "read_receipt",
+      "lastActive": 1796586596820,
+      "lastOnline": 1796586596820,
+      "updatedAt": 1796586596820
+    },
+    "13946396381291@lid": {
+      "status": "messaged",
+      "lastSignal": "group_msg",
+      "lastActive": 1796586643341,
+      "lastOnline": 1796586643341,
+      "updatedAt": 1796586643341
+    },
+    "183979907010762@lid": {
+      "status": "messaged",
+      "lastSignal": "group_msg",
+      "lastActive": 1796588104236,
+      "lastOnline": 1796588104236,
+      "updatedAt": 1796588104236
+    },
+    "163789248934105@lid": {
+      "status": "messaged",
+      "lastSignal": "group_msg",
+      "lastActive": 1796588352760,
+      "lastOnline": 1796588352760,
+      "updatedAt": 1796588352760
+    },
+    "2349077867461@s.whatsapp.net": {
+      "status": "messaged",
+      "lastSignal": "group_msg",
+      "lastActive": 1796589092961,
+      "lastOnline": 1796589092961,
+      "updatedAt": 1796589092961
+    },
+    "2348141834060@s.whatsapp.net": {
+      "status": "messaged",
+      "lastSignal": "reaction",
+      "lastActive": 1796590202902,
+      "lastOnline": 1796590202902,
+      "updatedAt": 1796590202902
+    },
+    "26662779353@s.whatsapp.net": {
+      "status": "messaged",
+      "lastSignal": "group_msg",
+      "lastActive": 1796590202900,
+      "lastOnline": 1796590202900,
+      "updatedAt": 1796590202900
+    },
+    "27607836264@s.whatsapp.net": {
+      "status": "messaged",
+      "lastSignal": "group_msg",
+      "lastActive": 1796590628174,
+      "lastOnline": 1796590628174,
+      "updatedAt": 1796590628174
+    },
+    "22961926735@s.whatsapp.net": {
+      "status": "messaged",
+      "lastSignal": "group_msg",
+      "lastActive": 1796590692237,
+      "lastOnline": 1796590692237,
+      "updatedAt": 1796590692237
+    },
+    "216544181239996@lid": {
+      "status": "messaged",
+      "lastSignal": "group_msg",
+      "lastActive": 1796590831577,
+      "lastOnline": 1796590831577,
+      "updatedAt": 1796590831577
+    },
+    "168479017717936@lid": {
+      "status": "messaged",
+      "lastSignal": "group_msg",
+      "lastActive": 1796591363720,
+      "lastOnline": 1796591363720,
+      "updatedAt": 1796591363720
+    },
+    "46927550898354@lid": {
+      "status": "messaged",
+      "lastSignal": "group_msg",
+      "lastActive": 1796591889560,
+      "lastOnline": 1796591889560,
+      "updatedAt": 1796591889560
+    },
+    "141472548560994@lid": {
+      "status": "messaged",
+      "lastSignal": "read_receipt",
+      "lastActive": 1796593204318,
+      "lastOnline": 1796593204318,
+      "updatedAt": 1796593204318
+    },
+    "234892331900947@lid": {
+      "status": "messaged",
+      "lastSignal": "group_msg",
+      "lastActive": 1796593453391,
+      "lastOnline": 1796593453391,
+      "updatedAt": 1796593453391
+    },
+    "82524239876230@lid": {
+      "status": "messaged",
+      "lastSignal": "group_msg",
+      "lastActive": 1796593479860,
+      "lastOnline": 1796593479860,
+      "updatedAt": 1796593479860
+    },
+    "170313035845783@lid": {
+      "status": "available",
+      "lastSignal": "presence",
+      "lastActive": 1796593504969,
+      "lastOnline": 1796593504969,
+      "updatedAt": 1796593504969
+    },
+    "61826825977918@lid": {
+      "status": "messaged",
+      "lastSignal": "group_msg",
+      "lastActive": 1796593974911,
+      "lastOnline": 1796593974911,
+      "updatedAt": 1796593974911
+    },
+    "52871668216007@lid": {
+      "status": "messaged",
+      "lastSignal": "group_msg",
+      "lastActive": 1796593983229,
+      "lastOnline": 1796593983229,
+      "updatedAt": 1796593983229
+    },
+    "2347076022792@s.whatsapp.net": {
+      "status": "messaged",
+      "lastSignal": "group_msg",
+      "lastActive": 1796594311059,
+      "lastOnline": 1796594311059,
+      "updatedAt": 1796594311059
+    },
+    "71619200430289@lid": {
+      "status": "messaged",
+      "lastSignal": "group_msg",
+      "lastActive": 1796594365812,
+      "lastOnline": 1796594365812,
+      "updatedAt": 1796594365812
+    },
+    "80277888086207@lid": {
+      "status": "messaged",
+      "lastSignal": "read_receipt",
+      "lastActive": 1796594872963,
+      "lastOnline": 1796594872963,
+      "updatedAt": 1796594872963
+    },
+    "166091267559635@lid": {
+      "status": "messaged",
+      "lastSignal": "group_msg",
+      "lastActive": 1796597438601,
+      "lastOnline": 1796597438601,
+      "updatedAt": 1796597438601
+    },
+    "49946761891915@lid": {
+      "status": "messaged",
+      "lastSignal": "read_receipt",
+      "lastActive": 1796598765791,
+      "lastOnline": 1796598765791,
+      "updatedAt": 1796598765791
+    },
+    "115062408744995@lid": {
+      "status": "messaged",
+      "lastSignal": "group_msg",
+      "lastActive": 1796600061273,
+      "lastOnline": 1796600061273,
+      "updatedAt": 1796600061273
+    },
+    "66727383699709@lid": {
+      "status": "messaged",
+      "lastSignal": "group_msg",
+      "lastActive": 1796600698954,
+      "lastOnline": 1796600698954,
+      "updatedAt": 1796600698954
+    },
+    "172236778541254@lid": {
+      "status": "available",
+      "lastSignal": "presence",
+      "lastActive": 1796602994993,
+      "lastOnline": 1796602994993,
+      "updatedAt": 1796602994993
+    },
+    "274135246712895@lid": {
+      "status": "messaged",
+      "lastSignal": "group_msg",
+      "lastActive": 1796604037527,
+      "lastOnline": 1796604037527,
+      "updatedAt": 1796604037527
+    },
+    "92398235422745@lid": {
+      "status": "messaged",
+      "lastSignal": "group_msg",
+      "lastActive": 1796605382112,
+      "lastOnline": 1796605382112,
+      "updatedAt": 1796605382112
+    },
+    "22561513566374@lid": {
+      "status": "messaged",
+      "lastSignal": "group_msg",
+      "lastActive": 1796606161397,
+      "lastOnline": 1796606161397,
+      "updatedAt": 1796606161397
+    },
+    "77142092177465@lid": {
+      "status": "messaged",
+      "lastSignal": "group_msg",
+      "lastActive": 1796608237611,
+      "lastOnline": 1796608237611,
+      "updatedAt": 1796608237611
+    },
+    "139492669272264@lid": {
+      "status": "messaged",
+      "lastSignal": "group_msg",
+      "lastActive": 1796612266327,
+      "lastOnline": 1796612266327,
+      "updatedAt": 1796612266327
+    },
+    "11652346982568": {
+      "lastDelivered": 1796613568819,
+      "updatedAt": 1796613568819
+    },
+    "69347028525195@lid": {
+      "status": "messaged",
+      "lastSignal": "read_receipt",
+      "lastActive": 1796613877093,
+      "lastOnline": 1796613877093,
+      "updatedAt": 1796613877093
+    },
+    "6282229336352@s.whatsapp.net": {
+      "status": "messaged",
+      "lastSignal": "group_msg",
+      "lastActive": 1796617059659,
+      "lastOnline": 1796617059659,
+      "updatedAt": 1796617059659
+    },
+    "79156498976861@lid": {
+      "status": "messaged",
+      "lastSignal": "group_msg",
+      "lastActive": 1796617612692,
+      "lastOnline": 1796617612692,
+      "updatedAt": 1796617612692
+    },
+    "6282385016690@s.whatsapp.net": {
+      "status": "messaged",
+      "lastSignal": "group_msg",
+      "lastActive": 1796621237854,
+      "lastOnline": 1796621237854,
+      "updatedAt": 1796621237854
+    },
+    "165283880771838@lid": {
+      "status": "available",
+      "lastSignal": "presence",
+      "lastActive": 1796623516698,
+      "lastOnline": 1796623516698,
+      "updatedAt": 1796623516698
+    },
+    "2349133828999@s.whatsapp.net": {
+      "status": "messaged",
+      "lastSignal": "message",
+      "lastActive": 1796626125571,
+      "lastOnline": 1796626125571,
+      "updatedAt": 1796626125571
     }
   },
   "lidMap": {
@@ -6410,6 +6883,19 @@
     "1452336500737@lid": "2348162345157@s.whatsapp.net",
     "188966145884296@lid": "233534546644@s.whatsapp.net",
     "42950327275638@lid": "2349137639456@s.whatsapp.net",
-    "2508680351998@lid": "2347066929881@s.whatsapp.net"
+    "2508680351998@lid": "2347066929881@s.whatsapp.net",
+    "129802937843889@lid": "2348035561421@s.whatsapp.net",
+    "188038265229419@lid": "2349044036080@s.whatsapp.net",
+    "43036260192272@lid": "2349031603508@s.whatsapp.net",
+    "97152730669153@lid": "2349066487509@s.whatsapp.net",
+    "279293653434434@lid": "2349077867461@s.whatsapp.net",
+    "75394174693594@lid": "2348141834060@s.whatsapp.net",
+    "71584807166000@lid": "26662779353@s.whatsapp.net",
+    "34535848861764@lid": "27607836264@s.whatsapp.net",
+    "166872414683188@lid": "22961926735@s.whatsapp.net",
+    "263995114139871@lid": "2347076022792@s.whatsapp.net",
+    "209418796929253@lid": "6282229336352@s.whatsapp.net",
+    "123239892258920@lid": "6282385016690@s.whatsapp.net",
+    "86402427556091@lid": "2349133828999@s.whatsapp.net"
   }
 }

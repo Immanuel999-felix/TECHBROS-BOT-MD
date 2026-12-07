@@ -37,14 +37,12 @@ function getConfig(key, fallback = '') {
 
 function setConfig(key, value) {
     stmtSet.run(key, String(value));
-    // Sync directly to process.env so message.handler.js & buttons.js update live
     if (key === 'mode') process.env.MODE = String(value);
     if (key === 'prefix') process.env.PREFIX = String(value);
     if (key === 'buttons') process.env.USE_BUTTONS = String(value);
     if (key === 'antidelete') process.env.ANTIDELETE = String(value);
 }
 
-// Hydrate saved settings into process.env on boot
 function hydrateSystemConfig() {
     const savedMode = getConfig('mode');
     const savedPrefix = getConfig('prefix');
@@ -73,38 +71,6 @@ function formatBytes(bytes) {
     return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
-function scanAllCommands() {
-    const categories = {};
-    const commandsDir = path.join(process.cwd(), 'src', 'commands');
-    if (!fs.existsSync(commandsDir)) return categories;
-
-    const scan = (dir, folderCat = 'general') => {
-        for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-            const fullPath = path.join(dir, entry.name);
-            if (entry.isDirectory()) {
-                scan(fullPath, entry.name.toLowerCase());
-            } else if (entry.isFile() && entry.name.endsWith('.js')) {
-                try {
-                    const cmd = require(fullPath);
-                    if (!cmd?.name) continue;
-                    const cat = (cmd.category || folderCat).toUpperCase();
-                    if (!categories[cat]) categories[cat] = [];
-                    categories[cat].push(cmd.name);
-                    if (Array.isArray(cmd.aliases) && cmd.aliases.length > 0 && cmd.aliases.length <= 30) {
-                        // Show primary aliases for mega-files (group/system)
-                        if (['group', 'system'].includes(cmd.name)) {
-                            categories[cat].push(...cmd.aliases);
-                        }
-                    }
-                } catch (_) {}
-            }
-        }
-    };
-
-    scan(commandsDir);
-    return categories;
-}
-
 function getTargetJid(m, args = []) {
     const mentioned = m.mentionedJid || m.message?.extendedTextMessage?.contextInfo?.mentionedJid || [];
     if (mentioned.length > 0) return mentioned[0];
@@ -113,6 +79,11 @@ function getTargetJid(m, args = []) {
     if (num.length >= 10) return toPnJid(num);
     if (!isGroup(m.chat)) return m.chat;
     return null;
+}
+
+async function getDynamicBanner(sock) {
+    const remote = await sock.brand?.getImage().catch(() => null);
+    return remote || getBotBanner();
 }
 
 // ==========================================
@@ -134,7 +105,7 @@ async function handleAntiCall(sock, calls = []) {
 }
 
 // ==========================================
-// 4. ALL-IN-ONE SYSTEM COMMANDS (16 Commands)
+// 4. ALL-IN-ONE SYSTEM COMMANDS
 // ==========================================
 module.exports = {
     name: 'system',
@@ -159,34 +130,66 @@ module.exports = {
         const text = args.join(' ').trim();
 
         // ------------------------------------------
-        // PUBLIC COMMANDS (Anyone can run)
+        // DELEGATE TO UPGRADED MENU & PING (No Collision)
+        // ------------------------------------------
+        if (['ping', 'speed'].includes(cmd)) {
+            try {
+                return await require('../general/ping').execute(sock, m, args);
+            } catch (_) {}
+        }
+
+        if (['menu', 'help', 'allmenu'].includes(cmd)) {
+            try {
+                return await require('../general/menu').execute(sock, m, args);
+            } catch (_) {}
+        }
+
+        // ------------------------------------------
+        // PUBLIC COMMANDS (Branded with TECHBROS-ASSETS)
         // ------------------------------------------
 
-        // --- PING / SPEED ---
-        if (['ping', 'speed'].includes(cmd)) {
-            const start = Date.now();
-            const sent = await sock.sendMessage(m.chat, { text: '⚡ Measuring speed...' }, { quoted: m.raw || m });
-            const latency = Date.now() - start;
-            const mem = process.memoryUsage();
+        // --- SYSTEM CONTROL DASHBOARD (.system) ---
+        if (cmd === 'system') {
+            const bannerImg = await getDynamicBanner(sock);
+            const body =
+                `╭─〔 *SYSTEM CONTROL PANEL* 〕\n` +
+                `│ 🌐 *Mode:* ${(process.env.MODE || 'public').toUpperCase()}\n` +
+                `│ ⚙️ *Prefix:* \`${prefix}\`\n` +
+                `│ 🔘 *Buttons:* ${(process.env.USE_BUTTONS || 'true') === 'true' ? 'ON' : 'OFF'}\n` +
+                `│ 🛡️ *Anti-Delete:* ${(process.env.ANTIDELETE || 'false') === 'true' ? 'ON' : 'OFF'}\n` +
+                `│ 📵 *Anti-Call:* ${getConfig('anticall', 'off').toUpperCase()}\n` +
+                `│ ⏱️ *Uptime:* ${formatUptime(process.uptime())}\n` +
+                `╰──────────────────────`;
 
-            return sock.sendMessage(m.chat, {
-                text:
-                    `⚡ *${botName} — Pong!*\n\n` +
-                    `• *Latency:* ${latency} ms\n` +
-                    `• *Uptime:* ${formatUptime(process.uptime())}\n` +
-                    `• *RAM:* ${formatBytes(mem.rss)} / ${formatBytes(os.totalmem())}\n` +
-                    `• *Mode:* ${(process.env.MODE || 'public').toUpperCase()}`,
-                edit: sent.key
+            return sendButtons(sock, m.chat, {
+                title: `${botName} — System`,
+                body,
+                footer: 'Powered by Realest_ice❄️ & VIDZ 🤟🏻',
+                image: bannerImg,
+                quoted: m.raw || m,
+                buttons: [
+                    { type: 'reply', text: '📋 Open Menu', id: `${prefix}menu` },
+                    { type: 'reply', text: '⚡ Ping / Speed', id: `${prefix}ping` },
+                    { type: 'reply', text: '📊 Full SysInfo', id: `${prefix}sysinfo` }
+                ]
             });
         }
 
         // --- ALIVE / RUNTIME / SYSINFO ---
         if (['alive', 'runtime', 'uptime', 'sysinfo'].includes(cmd)) {
             const mem = process.memoryUsage();
+            const totalRam = (os.totalmem() / 1024 / 1024 / 1024).toFixed(2);
+            const usedRam = ((os.totalmem() - os.freemem()) / 1024 / 1024 / 1024).toFixed(2);
+            const cpus = os.cpus() || [];
+            const cpuModel = (cpus[0]?.model || 'Virtual Core').replace(/\s+/g, ' ').trim();
+            const bannerImg = await getDynamicBanner(sock);
+
             const body =
-                `❄️ *System Status*\n\n` +
+                `❄️ *System & Host Diagnostics*\n\n` +
                 `• *Uptime:* ${formatUptime(process.uptime())}\n` +
-                `• *RAM Usage:* ${formatBytes(mem.rss)}\n` +
+                `• *Bot RAM:* ${formatBytes(mem.rss)}\n` +
+                `• *Host RAM:* ${usedRam} / ${totalRam} GB\n` +
+                `• *CPU:* ${cpuModel} (${cpus.length || 1}x)\n` +
                 `• *Platform:* ${os.platform()} (${os.arch()})\n` +
                 `• *Node.js:* ${process.version}\n` +
                 `• *Mode:* ${(process.env.MODE || 'public').toUpperCase()}\n` +
@@ -197,39 +200,11 @@ module.exports = {
                 title: botName,
                 body,
                 footer: 'Powered by Realest_ice❄️ & VIDZ 🤟🏻',
-                image: getBotBanner(),
+                image: bannerImg,
                 quoted: m.raw || m,
                 buttons: [
                     { type: 'reply', text: '📋 Open Menu', id: `${prefix}menu` },
                     { type: 'reply', text: '⚡ Speed Test', id: `${prefix}ping` }
-                ]
-            });
-        }
-
-        // --- MENU / HELP ---
-        if (['menu', 'help', 'allmenu', 'system'].includes(cmd)) {
-            const cats = scanAllCommands();
-            let menuBody =
-                `👋 Hello *${m.pushName || 'User'}*\n` +
-                `• *Mode:* ${(process.env.MODE || 'public').toUpperCase()} | *Prefix:* \`${prefix}\`\n` +
-                `• *Uptime:* ${formatUptime(process.uptime())}\n\n`;
-
-            for (const [cat, list] of Object.entries(cats)) {
-                const unique = [...new Set(list)].slice(0, 25);
-                menuBody += `*╭─「 ${cat} 」*\n`;
-                menuBody += unique.map(c => `│ ▸ ${prefix}${c}`).join('\n');
-                menuBody += `\n*╰───────────*\n\n`;
-            }
-
-            return sendButtons(sock, m.chat, {
-                title: `${botName} — Command Center`,
-                body: menuBody.trim(),
-                footer: 'TECHBROS-MD ❄️ | Realest_ice & VIDZ',
-                image: getBotBanner(),
-                quoted: m.raw || m,
-                buttons: [
-                    { type: 'reply', text: '⚡ Ping', id: `${prefix}ping` },
-                    { type: 'reply', text: '📊 System Info', id: `${prefix}alive` }
                 ]
             });
         }
@@ -246,7 +221,7 @@ module.exports = {
         if (cmd === 'mode') {
             const opt = (args[0] || '').toLowerCase();
             if (!['public', 'private'].includes(opt)) {
-                return m.reply(`⚙️ Current Mode: *${(process.env.MODE || 'public').toUpperCase()}*\nUse \`.mode public\` or \`.mode private\`.`);
+                return m.reply(`⚙️ Current Mode: *${(process.env.MODE || 'public').toUpperCase()}*\nUse \`${prefix}mode public\` or \`${prefix}mode private\`.`);
             }
             setConfig('mode', opt);
             return m.reply(`✅ Bot mode switched to *${opt.toUpperCase()}* (saved to SQLite).`);
@@ -282,35 +257,55 @@ module.exports = {
             return m.reply(`✅ User \`${cleanId(target)}\` has been *${cmd}ed*.`);
         }
 
-        // --- SETPP (Bot Profile Picture) ---
+        // --- SETPP (Bot Profile Picture — supports quoted image OR `.setpp brand`) ---
         if (cmd === 'setpp') {
+            if ((args[0] || '').toLowerCase() === 'brand') {
+                const brandBuf = await sock.brand?.getImage().catch(() => null);
+                if (!brandBuf) return m.reply('❌ Could not fetch a banner from TECHBROS-ASSETS.');
+                await sock.updateProfilePicture(toPnJid(sock.user?.id), brandBuf);
+                return m.reply('✅ Bot profile picture updated with a random 3D banner from *TECHBROS-ASSETS*.');
+            }
+
             const isDirectImg = m.type === 'imageMessage';
             const isQuotedImg = m.quoted?.type === 'imageMessage';
             if (!isDirectImg && !isQuotedImg) {
-                return m.reply(`❌ Reply to an image with \`${prefix}setpp\`.`);
+                return m.reply(`❌ Reply to an image with \`${prefix}setpp\` or run \`${prefix}setpp brand\`.`);
             }
             const imgBuf = isDirectImg ? await m.download() : await m.quoted.download();
             await sock.updateProfilePicture(toPnJid(sock.user?.id), imgBuf);
             return m.reply('✅ Bot profile picture updated.');
         }
 
-        // --- BROADCAST TO ALL GROUPS (Anti-Ban Paced) ---
+        // --- BROADCAST TO ALL GROUPS (Anti-Ban Paced + Optional Branded Header) ---
         if (['bc', 'broadcast'].includes(cmd)) {
             if (!text) return m.reply(`❌ Usage: \`${prefix}bc Your announcement here\``);
             const groupsObj = await sock.groupFetchAllParticipating();
             const groupJids = Object.keys(groupsObj || {});
             if (!groupJids.length) return m.reply('❌ Bot is not in any groups.');
 
+            const thumb = await sock.brand?.getImage().catch(() => null);
             await m.reply(`📢 Broadcasting to *${groupJids.length}* groups (paced to protect your account)...`);
             let sent = 0;
 
             for (const gid of groupJids) {
                 try {
                     await sock.sendMessage(gid, {
-                        text: `📢 *${botName} BROADCAST*\n\n${text}`
+                        text: `📢 *${botName} BROADCAST*\n\n${text}`,
+                        ...(thumb
+                            ? {
+                                  contextInfo: {
+                                      externalAdReply: {
+                                          title: `${botName} — Announcement`,
+                                          body: 'Official Broadcast',
+                                          mediaType: 1,
+                                          renderLargerThumbnail: true,
+                                          thumbnail: thumb
+                                      }
+                                  }
+                              }
+                            : {})
                     });
                     sent++;
-                    // Anti-ban randomized delay (1.5s - 2.5s)
                     await new Promise(r => setTimeout(r, 1500 + Math.floor(Math.random() * 1000)));
                 } catch (_) {}
             }
